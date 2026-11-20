@@ -1,65 +1,29 @@
-.head {
-  padding: 28px 0 22px;
-}
-.folio,
 .index {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
+  margin: 15px 0 12px;
   color: #bcbcae;
   font:
     10px/1.5 Arial,
     sans-serif;
   letter-spacing: 0.16em;
 }
-.folio {
-  padding-bottom: 13px;
-  border-bottom: 1px solid #ffffff30;
-}
-.intro {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 18px;
-  padding: clamp(30px, 5vw, 75px) 0 8px;
-}
-.intro h1 {
-  font:
-    400 clamp(40px, 6vw, 86px)/1.2 "Noto Serif KR",
-    serif;
-  letter-spacing: -0.075em;
-  margin: 8px 0 14px;
-}
-.intro h1 span {
-  color: #c4ce93;
-}
-.intro p {
-  color: #c3c2b8;
-  font-size: 14px;
-  line-height: 1.7;
-}
-.index {
-  margin: 15px 0 12px;
-}
+/* 사진을 자르지 않고 원래 비율대로 쌓는다 — 비율은 photo-card.tsx가 --photo-ratio로 넘긴다.
+   :global(.photo-card)까지 붙여 globals.css의 고정 높이 규칙보다 앞서게 한다 */
 .masonry {
-  columns: 3;
+  columns: 4;
   column-gap: 16px;
 }
-.masonry article {
+.masonry article:global(.photo-card) {
   display: inline-block;
   width: 100%;
   break-inside: avoid;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   height: auto;
-  aspect-ratio: 1.05;
+  aspect-ratio: var(--photo-ratio, 1);
   border: 0;
-  border-radius: 16px;
-}
-.masonry article:nth-child(3n + 1) {
-  aspect-ratio: 0.81;
-}
-.masonry article:nth-child(3n + 2) {
-  aspect-ratio: 1.22;
+  border-radius: 4px;
 }
 .masonry img {
   filter: none;
@@ -140,17 +104,51 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
+  /* 위쪽 제목 글을 뺀 자리에 숨 쉴 여백을 둔다 (화면 너비에 따라 28~64px) */
+  padding-top: clamp(28px, 5vw, 64px);
   margin-bottom: 16px;
 }
 .galleryTools :global(.filter-row) { width: auto; }
+
+/* 검색어 아래 칩: 검색·고른 칩에 따라 지금 결과에서 더 좁혀 갈 수 있는 태그·장소가 썸네일과 함께 나온다 */
+.searchBlock { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+.searchBlock :global(.search-field) { width: min(520px, 100%); }
+.refineChips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #4d5245 transparent;
+}
+.refineChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 3px 13px 3px 4px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: transparent;
+  color: #d7d8cc;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+.refineChip:not(:has(img)) { padding-left: 13px; }
+.refineChip:hover { border-color: var(--near-accent); }
+.refineChip[aria-pressed="true"] { border-color: var(--near-accent); background: var(--near-accent); color: #171914; font-weight: 600; }
+.refineThumbnail { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.refineCount { color: #8f9285; font-size: 10px; font-variant-numeric: tabular-nums; }
 /* 좋아요 순: .masonry와 같은 모양을 열(column)별로 직접 쌓아 만든다 */
 .rankedColumns { display: flex; align-items: flex-start; gap: 16px; }
-.rankedColumn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.rankedColumn article { width: 100%; height: auto; margin: 0; aspect-ratio: 1.05; border: 0; border-radius: 16px; }
+.rankedColumn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.rankedColumn article:global(.photo-card) { width: 100%; height: auto; margin: 0; aspect-ratio: var(--photo-ratio, 1); border: 0; border-radius: 4px; }
 .rankedColumn img { filter: none; }
-.shapeTall article { aspect-ratio: 0.81; }
-.shapeWide article { aspect-ratio: 1.22; }
-.shapeSquare article { aspect-ratio: 1.05; }
+.rankedColumn :global(.photo-caption),
+.rankedColumn :global(.photo-open-label) { display: none; }
 .uploadDialog {
   position: fixed;
   margin: auto;
@@ -213,28 +211,33 @@
 .personalPhotos :global(div.saved-photo-image) { cursor: default; }
 .personalPhotos :global(div.saved-photo-image img) { object-fit: contain; transform: none; }
 .personalPhotos :global(.saved-empty) { min-height: 210px; border-bottom: 0; }
+@media (max-width: 1200px) {
+  .masonry { columns: 3; }
+}
 @media (max-width: 950px) {
   .masonry {
     columns: 2;
   }
 }
 @media (max-width: 560px) {
-  .folio,
   .index {
     font-size: 8px;
-  }
-  .intro {
-    align-items: flex-start;
-    flex-direction: column;
   }
   .masonry {
     column-gap: 8px;
   }
   .rankedColumns { gap: 8px; }
-  .masonry article,
-  .rankedColumn article {
-    min-height: 205px;
-  }
+  /* 원본 비율이라 가로 사진은 카드가 낮아진다 — 폰에서는 글을 줄여 위쪽 버튼과 겹치지 않게 한다 */
+  .masonry :global(.photo-location),
+  .rankedColumn :global(.photo-location) { display: none; }
+  .masonry :global(.photo-card-copy),
+  .rankedColumn :global(.photo-card-copy) { right: 46px; bottom: 11px; }
+  .masonry :global(.photo-card-copy strong),
+  .rankedColumn :global(.photo-card-copy strong) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .masonry :global(.photo-add-button:not(.is-selected)),
+  .rankedColumn :global(.photo-add-button:not(.is-selected)) { right: 7px; bottom: 7px; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  .masonry :global(.photo-add-button:not(.is-selected) span),
+  .rankedColumn :global(.photo-add-button:not(.is-selected) span) { display: none; }
   .stop {
     flex-wrap: wrap;
   }

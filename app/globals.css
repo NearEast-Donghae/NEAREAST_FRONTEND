@@ -598,8 +598,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .saved-empty h2 { margin: 17px 0 7px; font-size: 16px; font-weight: 400; }
 .saved-empty p { max-width: 350px; margin: 0; color: var(--near-muted); font-size: 10px; line-height: 1.8; }
 .saved-empty .button-primary { margin-top: 17px; }
-.saved-note { display: flex; align-items: flex-start; gap: 22px; border-top: 1px solid var(--near-line); padding: 15px 0 38px; }
-.saved-note .eyebrow { flex: 0 0 auto; font-size: 8px; }
+.saved-note { display: flex; align-items: flex-start; border-top: 1px solid var(--near-line); padding: 15px 0 38px; }
 .saved-note p { margin: 0; color: #85877b; font-size: 8px; line-height: 1.7; }
 .taste-page { min-height: calc(100vh - 76px); padding-top: 26px; padding-bottom: 40px; }
 .back-to-explore { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 7px 0; background: transparent; color: #a3a598; font-size: 9px; cursor: pointer; }
@@ -783,7 +782,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .saved-trip-copy { padding: 10px; }
   .saved-trip-copy h2 { font-size: 11px; }
   .saved-trip-copy .eyebrow { font-size: 6px; }
-  .saved-note { gap: 12px; }
   .saved-note p { font-size: 7px; }
   .taste-page { padding-top: 18px; }
   .taste-heading { margin: 29px 0 19px; }

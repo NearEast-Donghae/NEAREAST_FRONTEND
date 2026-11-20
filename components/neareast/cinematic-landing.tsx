@@ -22,7 +22,6 @@ export function CinematicLanding({ userNickname, canSignupStart, onStart, onSign
     <Image className={styles.photo} src={landscape.image!} alt="눈 덮인 동해 바닷가를 지나는 열차" fill sizes="100vw" preload />
     <header className={styles.masthead}>
       <span className={styles.mark} aria-hidden="true">N</span><span>동해 여행 기록</span>
-      <span className={styles.edition} lang="en">FIELD JOURNAL &nbsp; / &nbsp; 01</span>
       <AccountButton className={styles.account} userNickname={userNickname} onLogin={onAccount} onLogout={onLogout} onOpenMyPage={onOpenMyPage} />
     </header>
     <div className={styles.copy}><h1>NEAREAST</h1><p>철도와 풍경 사이, 동해.</p></div>
