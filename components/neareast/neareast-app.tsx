@@ -173,12 +173,20 @@ export function NeareastApp() {
     );
   const add = (photo: Photo) =>
     guard(() => {
+      setError("");
       if (!photo.placeId) {
+        setDetail(photo);
         setError(
           "장소가 확인되지 않은 사진이에요. 장소 정보가 있는 사진을 선택해 주세요.",
         );
         return;
       }
+      if (photo.routeCoordinatesAvailable === false) {
+        setDetail(photo);
+        setError("장소 이름은 확인됐지만 이동 기준 좌표가 아직 없어요. 사진은 보관함에 저장할 수 있어요.");
+        return;
+      }
+      setDetail(null);
       setTrip((current) => {
         const existing = current.photoIds.find(
           (id) =>
@@ -191,6 +199,8 @@ export function NeareastApp() {
             : [...current.photoIds, photo.id],
         };
       });
+      setSection("planner");
+      window.scrollTo(0, 0);
     });
   async function upload(file: File, scene?: Omit<Photo, "image">) {
     const body = new FormData();
@@ -351,6 +361,7 @@ export function NeareastApp() {
           )}
           <PhotoDetailDialog
             photo={detail}
+            actionError={error}
             liked={!!detail && likes.includes(detail.id)}
             onLike={(photo) => like(photo.id)}
             saved={!!detail && saved.includes(detail.id)}
