@@ -1,5 +1,5 @@
 import { NearieChat } from "./nearie-chat";
-import type { TripPlan } from "@/lib/neareast-trip";
+import type { TripOrigin, TripPlan } from "@/lib/neareast-trip";
 import s from "./nearie.module.css";
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   preferred: string[];
   onOpenPhoto: (photo: import("@/lib/neareast-data").Photo) => void;
   onToggleTrip: (photo: import("@/lib/neareast-data").Photo) => void;
+  tripOrigin: TripOrigin;
+  onTripBound: () => void;
 };
 
 export function PlannerView({
@@ -26,6 +28,8 @@ export function PlannerView({
   onOpenSaved,
   onOpenPhoto,
   onToggleTrip,
+  tripOrigin,
+  onTripBound,
 }: Props) {
   return (
     <main className={`page-shell ${s.layout}`}>
@@ -40,6 +44,8 @@ export function PlannerView({
         saved={saved}
         onOpenPhoto={onOpenPhoto}
         onToggleTrip={onToggleTrip}
+        tripOrigin={tripOrigin}
+        onTripBound={onTripBound}
       />
     </main>
   );

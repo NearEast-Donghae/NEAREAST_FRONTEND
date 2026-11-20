@@ -15,7 +15,7 @@ import { PhotoDetailDialog } from "./photo-detail-dialog";
 import { CreditsDialog } from "./credits-dialog";
 import type { PersonalPhoto } from "./personal-photos";
 import type { Photo, SectionId, PhotoCategory } from "@/lib/neareast-data";
-import { newTrip, type TripPlan } from "@/lib/neareast-trip";
+import { newTrip, type TripOrigin, type TripPlan } from "@/lib/neareast-trip";
 import { useSimilarPhotos } from "@/lib/similar-photos";
 import {
   api,
@@ -54,6 +54,9 @@ export function NeareastApp() {
     [plans, setPlans] = useState<TripPlan[]>([]);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  const [tripOrigin, setTripOrigin] = useState<TripOrigin>("untouched");
+  // 새로 담다가 전부 빼면 담기 전 상태로 돌아간다. 그때의 출처를 기억해 둔다.
+  const originBeforeNew = useRef<TripOrigin>("untouched");
   const [accountMode, setAccountMode] = useState<AccountMode>("login");
   const pending = useRef(new Set<string>());
   const afterLogin = useRef<(() => void) | null>(null);
@@ -131,7 +134,7 @@ export function NeareastApp() {
       setLikes([]);
       setPersonalPhotos([]);
       setPlans([]);
-      setTrip(newTrip());
+      resetTrip();
       setSection("explore");
     }
     window.addEventListener("neareast-auth-expired", expire);
@@ -150,6 +153,21 @@ export function NeareastApp() {
     setDetail(null);
     setSection(next);
     window.scrollTo(0, 0);
+  }
+  /** 계정이 바뀌거나 없어졌다. 담은 사진을 비우고 처음 연 상태로 돌린다. */
+  function resetTrip() {
+    setTrip(newTrip());
+    setTripOrigin("untouched");
+  }
+  /** 담은 사진이 바뀔 때, 이 묶음을 Neary가 어느 대화로 맞을지 정한다. */
+  function noteTripChange(previousCount: number, nextCount: number, startsNewTrip: boolean) {
+    // Neary 화면에서 담거나 뺀 것은 열려 있는 대화의 일이다.
+    if (section === "planner") setTripOrigin("bound");
+    else if (startsNewTrip && nextCount > 0) {
+      if (tripOrigin !== "new") originBeforeNew.current = tripOrigin;
+      setTripOrigin("new");
+    } else if (nextCount === 0 && previousCount > 0 && tripOrigin === "new")
+      setTripOrigin(originBeforeNew.current);
   }
   async function mutate(key: string, operation: () => Promise<unknown>) {
     if (pending.current.has(key)) return;
@@ -205,12 +223,13 @@ export function NeareastApp() {
         return;
       }
       // 같은 장소의 사진도 장면이 다르면 따로 담는다. 무엇을 찍고 싶은지가 추천의 기준이다.
-      setTrip((current) => ({
-        ...newTrip(),
-        photoIds: current.photoIds.includes(photo.id)
-          ? current.photoIds.filter((id) => id !== photo.id)
-          : [...current.photoIds, photo.id],
-      }));
+      const photoIds = trip.photoIds.includes(photo.id)
+        ? trip.photoIds.filter((id) => id !== photo.id)
+        : [...trip.photoIds, photo.id];
+      // 빈 상태에서 담기 시작했거나, 이어 갈 대화가 없는 일정을 보다가 담았다면 새 여행이다.
+      const startsNewTrip = trip.photoIds.length === 0 || (!!trip.id && !trip.serverPlan?.conversationId);
+      noteTripChange(trip.photoIds.length, photoIds.length, startsNewTrip);
+      setTrip({ ...newTrip(), photoIds });
     });
   async function upload(file: File, scene?: Omit<Photo, "image">) {
     const body = new FormData();
@@ -239,8 +258,9 @@ export function NeareastApp() {
     if (user) {
       sessionStorage.removeItem(`neareast-history:${user.id}`);
       sessionStorage.removeItem(`neareast-job:${user.id}`);
+      sessionStorage.removeItem(`neareast-turn:${user.id}`);
     }
-    setTrip(newTrip());
+    resetTrip();
     setSection("explore");
     await refresh();
   }
@@ -249,9 +269,10 @@ export function NeareastApp() {
     if (user) {
       sessionStorage.removeItem(`neareast-history:${user.id}`);
       sessionStorage.removeItem(`neareast-job:${user.id}`);
+      sessionStorage.removeItem(`neareast-turn:${user.id}`);
     }
     setUser(null);
-    setTrip(newTrip());
+    resetTrip();
     setSection("explore");
     void refresh().catch((error) => setError(error.message));
   }
@@ -346,7 +367,13 @@ export function NeareastApp() {
             <PlannerView
               key={user.id}
               trip={trip}
-              setTrip={setTrip}
+              setTrip={(next) => {
+                // Neary 화면에서 바뀐 담은 사진은 열려 있는 대화의 것이다.
+                setTrip(next);
+                setTripOrigin("bound");
+              }}
+              tripOrigin={tripOrigin}
+              onTripBound={() => setTripOrigin("bound")}
               preferred={tastes}
               onSave={() =>
                 void refresh().catch((error) => setError(error.message))
@@ -381,6 +408,7 @@ export function NeareastApp() {
                 void mutate(`open:${plan.id}`, async () => {
                   const full = await api<ApiPlan>(`/plans/${plan.id}`);
                   setTrip(mapPlan(full));
+                  setTripOrigin("bound");
                   nav("planner");
                 })
               }
@@ -391,7 +419,9 @@ export function NeareastApp() {
               }
               onDiscover={() => nav("explore")}
               onCreateTrip={() => {
+                // 새 여행은 새 대화에서 시작한다.
                 setTrip(newTrip());
+                setTripOrigin("new");
                 nav("planner");
               }}
             />
@@ -401,7 +431,10 @@ export function NeareastApp() {
             <TripTray
               photos={allPhotos.filter((photo) => trip.photoIds.includes(photo.id))}
               onPlan={() => nav("planner")}
-              onClear={() => setTrip(newTrip())}
+              onClear={() => {
+                noteTripChange(trip.photoIds.length, 0, false);
+                setTrip(newTrip());
+              }}
             />
           )}
           <PhotoDetailDialog

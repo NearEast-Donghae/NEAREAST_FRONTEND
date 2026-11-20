@@ -10,11 +10,23 @@ const COLLAPSED_PHOTO_COUNT = 6;
 const COLLAPSED_SPOT_COUNT = 4;
 const TRAVEL_LABELS: Record<RouteLegCard["mode"], string> = { walk: "도보", car: "차", public_transit: "대중교통" };
 
+/** 일정 제안이 지금 어떤 상태인지. 값이 없으면 지나간 제안이다. */
+export type ProposalState = "making" | "ready" | "confirmed" | "stale" | "failed";
+const PROPOSAL_TEXT: Record<ProposalState, string> = {
+  making: "일정을 만들고 있어요. 완성되면 바로 보여 드릴게요.",
+  ready: "일정 제안이 준비됐어요. 아래 버튼으로 확인해 주세요.",
+  confirmed: "확정해서 보관함에 저장한 일정이에요.",
+  stale: "만든 지 오래돼 확정할 수 없는 제안이에요. 다시 짜 달라고 말해 주세요.",
+  failed: "일정을 만들지 못했어요.",
+};
+const PAST_PROPOSAL_TEXT = "이때 일정 제안을 만들었어요.";
+
 type NearyCardsProps = {
   cards: NearyCard[];
   photos: Photo[];
   tripPhotoIds: string[];
   disabled: boolean;
+  proposalStates: Record<string, ProposalState>;
   onOpenPhoto: (photo: Photo) => void;
   onToggleTrip: (photo: Photo) => void;
   onAsk: (text: string) => void;
@@ -40,7 +52,7 @@ export function formatDuration(seconds: number): string {
   return minutes % 60 ? `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` : `${minutes / 60}시간`;
 }
 
-export function NearyCards({ cards, photos, tripPhotoIds, disabled, onOpenPhoto, onToggleTrip, onAsk }: NearyCardsProps) {
+export function NearyCards({ cards, photos, tripPhotoIds, disabled, proposalStates, onOpenPhoto, onToggleTrip, onAsk }: NearyCardsProps) {
   const findPhoto = (photoId: string) => photos.find((photo) => photo.id === photoId);
 
   return (
@@ -85,12 +97,14 @@ export function NearyCards({ cards, photos, tripPhotoIds, disabled, onOpenPhoto,
             </section>
           );
         if (card.type === "route") return <RouteCard key={key} card={card} />;
-        if (card.type === "plan_proposal")
+        if (card.type === "plan_proposal") {
+          const state = proposalStates[card.jobId];
           return (
             <section key={key} className={s.card} aria-label="일정 제안">
-              <p className={s.meta}>{card.basePlanId ? "일정 수정안을 만들고 있어요. 완성되면 바로 보여 드릴게요." : "일정을 만들고 있어요. 완성되면 바로 보여 드릴게요."}</p>
+              <p className={s.meta}>{state ? PROPOSAL_TEXT[state] : PAST_PROPOSAL_TEXT}</p>
             </section>
           );
+        }
         return null;
       })}
     </>

@@ -12,6 +12,13 @@ export type TripPlan = {
   photoIds: string[];
   stays: Record<string, number>;
 };
+/**
+ * 담은 사진 묶음이 어디서 왔는지. Neary 화면에 들어갈 때 어느 대화를 열지 정한다.
+ * - untouched: 페이지를 연 뒤 손대지 않았다. 마지막 대화를 열고 그 대화에 담아 둔 사진을 되살린다.
+ * - new: 대화 밖에서 빈 상태로 새로 담기 시작했다. 이전 대화에 섞지 않고 새 대화를 연다.
+ * - bound: 열려 있는 대화에서 이어 온 묶음이다. 그 대화를 이어 간다.
+ */
+export type TripOrigin = "untouched" | "new" | "bound";
 export function newTrip(): TripPlan {
   return {
     id: "",

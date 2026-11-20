@@ -71,6 +71,9 @@ export type Job = {
   status: string;
   errorCode?: string;
   result: Proposal;
+  completedAt?: string | null;
+  /** 이미 확정해 보관함에 저장한 제안이면 그 일정. */
+  confirmedPlanId?: string | null;
 };
 export type ApiPlan = {
   id: string;
@@ -89,6 +92,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** 서버가 보낸 오류 본문. 사유 코드처럼 문장으로 옮길 수 없는 값이 들어 있다. */
+    public detail?: unknown,
   ) {
     super(message);
   }
@@ -119,7 +124,7 @@ export async function api<T>(
           : "요청을 처리하지 못했어요. 입력과 서버 상태를 확인해 주세요.";
     if (response.status === 401)
       window.dispatchEvent(new Event("neareast-auth-expired"));
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, detail);
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
