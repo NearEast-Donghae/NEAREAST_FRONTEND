@@ -1,157 +1,150 @@
+/* 대화창이 화면 가운데에서 주인공이 되도록 한 줄로 둔다 */
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  max-width: 1100px;
-  padding-block: clamp(24px, 5vh, 64px);
-}
-.card {
-  min-width: 0;
-  padding: clamp(20px, 3vw, 38px);
-  border: 1px solid var(--near-line);
-  background: linear-gradient(130deg, #20231d, #151714 75%);
-  color: var(--near-ink);
-}
-.summary {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid var(--near-line);
-  background: #1b1e18;
-  color: var(--near-ink);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.summaryHeading {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-bottom: 10px;
+  justify-content: center;
+  padding-block: clamp(16px, 3vh, 32px);
 }
-.summaryHeading h2 {
-  font-size: 15px;
-  font-weight: 650;
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 100%);
+  height: min(860px, calc(100svh - 130px));
+  min-height: 480px;
+  border: 1px solid var(--near-line);
+  border-radius: 16px;
+  background: #141613;
+  color: var(--near-ink);
+  overflow: hidden;
 }
-.summaryHeading span, .summary li span {
-  color: #c4cba2;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.summary p {
-  color: #d0d1c6;
-  line-height: 1.6;
-}
-.summary ol {
-  display: grid;
-  gap: 6px;
-  margin-block: 10px;
-}
-.summary li span {
-  margin-inline-end: 8px;
-}
-.summaryTotal {
-  border-top: 1px solid var(--near-line);
-  padding-top: 9px;
-  margin-top: 9px;
-}
-@media (min-width: 760px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(210px, 245px);
-    gap: clamp(20px, 4vw, 48px);
-    min-height: 74svh;
-  }
-}
-.transcript {
-  max-block-size: clamp(160px, 38svh, 400px);
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  scrollbar-color: #69705b transparent;
-}
-.transcript:not(:empty) {
-  margin-top: 16px;
-}
-.card header,
-.choices,
-.card form {
+
+.chatHeader {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--near-line);
 }
-.orb {
-  background: #c4cba2;
-  color: #20251a;
-  border-radius: 50%;
-  width: 42px;
-  height: 42px;
+.chatHeader h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.chatHeader p { margin: 2px 0 0; color: #9da08f; font-size: 12px; }
+.newChatButton {
   display: grid;
   place-items: center;
-}
-.card small {
-  display: block;
-  font-size: 11px;
-  color: #b1b4a6;
-  letter-spacing: 0.04em;
-}
-.card header small {
-  font-size: 9px;
-  letter-spacing: 0.16em;
-}
-.card h1 {
-  font-size: 16px;
-  font-weight: 650;
-}
-.card h2 {
-  font-family: 'Noto Serif KR', 'Noto Sans KR', serif;
-  font-size: clamp(26px, 3vw, 40px);
-  line-height: 1.2;
-  margin: 24px 0 12px;
-}
-.card p {
-  line-height: 1.7;
-  font-size: 14px;
-  color: #d0d1c6;
-  white-space: pre-line;
-}
-.choices {
-  flex-wrap: wrap;
-  margin: 15px 0;
-}
-.choices button {
-  padding: 8px 12px;
-  border: 1px solid #565b4d;
-  font-size: 12px;
-}
-.card form {
-  border: 1px solid #69705b;
-  background: #121410;
-  padding: 6px;
-  margin: 12px 0 8px;
-}
-.card input {
-  flex: 1;
-  min-width: 0;
-  padding: 9px;
-  color: inherit;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border: 1px solid #ffffff2e;
+  border-radius: 50%;
   background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
-.card form button {
-  background: #c4cba2;
-  color: #182010;
-  padding: 8px;
+.newChatButton:hover:not(:disabled) { background: #ffffff12; }
+.newChatButton:disabled { opacity: .4; cursor: default; }
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3f3ea, #b9bca8 55%, #6f7362);
+  color: #20251a;
 }
-.card form button:disabled {
-  opacity: 0.5;
+.avatarLarge { width: 44px; height: 44px; }
+
+.messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px 24px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-color: #4d5245 transparent;
+  outline: none;
 }
-.turn {
-  border-top: 1px solid #44483e;
-  margin-top: 16px;
-  padding-top: 12px;
+.messageRow { display: flex; align-items: flex-start; gap: 10px; }
+.nearyRow { align-self: flex-start; max-width: min(100%, 680px); }
+.userRow { align-self: flex-end; max-width: min(82%, 600px); }
+.messageBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.userRow .messageBody { align-items: flex-end; }
+.author { color: #9da08f; font-size: 10px; letter-spacing: .16em; }
+.bubble { margin: 0; color: #e7e7dd; font-size: 15px; line-height: 1.75; white-space: pre-line; }
+.userRow .bubble { padding: 12px 18px; border-radius: 14px; background: #2b2d29; }
+.errorBubble { color: #ffc4bd; }
+.time { color: #6f7366; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+/* 입력 중 … */
+.typing { display: inline-flex; align-items: center; gap: 5px; color: #9da08f; font-size: 13px; }
+.typing span { margin-left: 8px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: #b1b4a6; animation: nearyTyping 1.2s infinite ease-in-out; }
+.typing i:nth-of-type(2) { animation-delay: .15s; }
+.typing i:nth-of-type(3) { animation-delay: .3s; }
+@keyframes nearyTyping { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+
+.quickReplies { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 40px; }
+.quickReplies button, .reopenButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid #ffffff33;
+  border-radius: 999px;
+  background: transparent;
+  color: #e2e3d8;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
 }
-.turn:first-child {
-  margin-top: 0;
+.quickReplies button:hover, .reopenButton:hover { border-color: #c4cba2; background: #c4cba214; }
+.reopenButton { align-self: flex-start; margin-left: 40px; border-color: #c4cba2; color: #c4cba2; }
+
+.inlineCard { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-left: 40px; padding: 16px 18px; border: 1px solid var(--near-line); border-radius: 12px; background: #1b1e18; }
+.inlineCard p { margin: 0; color: #d0d1c6; font-size: 13px; line-height: 1.6; }
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 20px 20px;
+  padding: 14px 14px 12px 18px;
+  border: 1px solid #ffffff2e;
+  border-radius: 16px;
+  background: #1b1d19;
 }
-.turn p {
-  margin: 2px 0 10px;
+.composer:focus-within { border-color: #c4cba2; }
+.composer textarea { min-height: 48px; max-height: 160px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; line-height: 1.6; resize: none; outline: none; }
+.composer textarea::placeholder { color: #7f8276; }
+.composer textarea:disabled { cursor: not-allowed; }
+.composerFooter { display: flex; align-items: center; gap: 12px; }
+.composerFooter small { color: #6f7366; font-size: 11px; }
+.composerFooter button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: #e7e8df;
+  color: #1b1d18;
+  cursor: pointer;
 }
+.composerFooter button:disabled { opacity: .35; cursor: default; }
+
+@media (max-width: 759px) {
+  .chat { height: calc(100svh - 190px); border-radius: 12px; }
+  .chatHeader, .messages { padding-inline: 14px; }
+  .composer { margin: 0 10px 10px; }
+  .composer textarea { font-size: 16px; } /* 16px 미만이면 아이폰이 화면을 확대해 버린다 */
+  .quickReplies, .reopenButton, .inlineCard { margin-left: 0; }
+  .composerFooter small { display: none; }
+}
+
+/* 새 메시지는 아래에서 살짝 떠오르며 나타난다 */
+.messageRow, .quickReplies, .reopenButton, .inlineCard { animation: messageEnter .35s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes messageEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .messageRow, .quickReplies, .reopenButton, .inlineCard { animation: none; } }

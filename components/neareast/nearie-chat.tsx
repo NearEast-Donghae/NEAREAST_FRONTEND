@@ -1,273 +1,257 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
-import { photos } from "@/lib/neareast-data";
-import { schedule, type TripPlan } from "@/lib/neareast-trip";
-import s from "./nearie.module.css";
-const prompts = [
-  "내일 묵호역에서 바다 여행",
-  "동해역에서 철도 사진 여행",
-  "담은 장소로 일정 짜줘",
-];
-export function NearieChat({
-  trip,
-  apply,
-  preferred,
-  onSave,
-  saved,
-}: {
-  trip: TripPlan;
-  apply: (trip: TripPlan) => void;
-  preferred: string[];
-  onSave: () => void;
-  saved: boolean;
-}) {
-  const [text, setText] = useState(""),
-    [history, setHistory] = useState<{ user: string; answer: string }[]>([]),
-    [pending, setPending] = useState<{ plan: TripPlan; base: string } | null>(
-      null,
-    );
-  const transcript = useRef<HTMLDivElement>(null);
-  const valid = pending?.base === JSON.stringify(trip) ? pending.plan : null;
+
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowRight, ArrowUp, Plus, Sparkles } from "lucide-react";
+import type { AuthUser } from "@/lib/api/auth-api";
+import { createConversation, sendConversationMessage } from "@/lib/api/conversation-api";
+import { generateItineraryFromChat, type Itinerary, type PlanningConditions } from "@/lib/api/itinerary-api";
+import {
+  NEARY_LOGIN_REQUIRED_MESSAGE,
+  NEARY_STARTER_PROMPTS,
+  NEARY_WELCOME_MESSAGE,
+  getChatErrorMessage,
+  getGenerationErrorMessage,
+  getInfeasibleMessage,
+} from "@/lib/neary-messages";
+import { ItineraryPopup } from "./itinerary-popup";
+import styles from "./nearie.module.css";
+
+const MAX_MESSAGE_COUNT = 60;
+const MAX_INPUT_LENGTH = 1000;
+
+type ChatMessage = {
+  id: string;
+  author: "user" | "neary";
+  text: string;
+  sentAt: Date;
+  isError?: boolean;
+};
+
+type NearyStatus = "idle" | "answering" | "planning";
+
+type NearieChatProps = {
+  currentUser: AuthUser | null;
+  onRequestLogin: () => void;
+  onOpenSaved: () => void;
+};
+
+const WELCOME_CHAT_MESSAGE: ChatMessage = { id: "welcome", author: "neary", text: NEARY_WELCOME_MESSAGE, sentAt: new Date() };
+
+const STATUS_LABELS: Record<Exclude<NearyStatus, "idle">, string> = {
+  answering: "Neary가 답을 쓰고 있어요",
+  planning: "도보 경로를 계산해 일정을 짜고 있어요",
+};
+
+function createMessage(author: ChatMessage["author"], text: string, isError = false): ChatMessage {
+  return { id: crypto.randomUUID(), author, text, sentAt: new Date(), isError };
+}
+
+function formatSentTime(sentAt: Date): string {
+  return sentAt.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+}
+
+export function NearieChat({ currentUser, onRequestLogin, onOpenSaved }: NearieChatProps) {
+  const [inputText, setInputText] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [quickReplies, setQuickReplies] = useState<string[]>(NEARY_STARTER_PROMPTS);
+  const [nearyStatus, setNearyStatus] = useState<NearyStatus>("idle");
+  const [itinerary, setItinerary] = useState<Itinerary | null>(null);
+  const [isItineraryOpen, setIsItineraryOpen] = useState(false);
+  const conversationIdRef = useRef<string | null>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const isLoggedIn = currentUser !== null;
+  const isBusy = nearyStatus !== "idle";
 
   useEffect(() => {
-    const log = transcript.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [history]);
-  function respond(user: string, answer: string) {
-    setHistory((h) => [...h.slice(-9), { user, answer }]);
-  }
-  function send(value: string) {
-    const user = value.trim();
-    if (!user) return;
-    setText("");
-    setPending(null);
-    const date = new Date();
-    if (user.includes("내일")) date.setDate(date.getDate() + 1);
-    const origin =
-      user.match(/(묵호역|동해역|추암역)(?:에서|\s*출발)/)?.[1] ?? trip.origin;
-    const category = /철도|기차|열차/.test(user)
-      ? "철도"
-      : /바다|해변/.test(user)
-        ? "바다"
-        : /마을|골목/.test(user)
-          ? "마을"
-          : /겨울|눈/.test(user)
-            ? "겨울"
-            : preferred[0];
-    const unique = photos.filter(
-      (p, i) => photos.findIndex((x) => x.location === p.location) === i,
-    );
-    const mentioned = unique.filter(
-      (p) =>
-        user.includes(p.location) &&
-        !(p.location === origin && user.includes(origin + "에서")),
-    );
-    let ids = [...trip.photoIds];
-    if (/빼|제외|삭제/.test(user)) {
-      ids = ids.filter(
-        (id) =>
-          !mentioned.some(
-            (p) => photos.find((x) => x.id === id)?.location === p.location,
-          ),
-      );
-      if (ids.length === trip.photoIds.length || !ids.length) {
-        respond(
-          user,
-          "일정에 있는 장소명을 알려주세요. 적어도 한 곳은 남겨야 해요.",
-        );
+    const messageList = messageListRef.current;
+    if (messageList) messageList.scrollTop = messageList.scrollHeight;
+  }, [messages, nearyStatus, isLoggedIn]);
+
+  const appendMessage = (message: ChatMessage) => {
+    setMessages((currentMessages) => [...currentMessages, message].slice(-MAX_MESSAGE_COUNT));
+  };
+
+  const startNewConversation = () => {
+    conversationIdRef.current = null;
+    setMessages([]);
+    setItinerary(null);
+    setQuickReplies(NEARY_STARTER_PROMPTS);
+  };
+
+  const getConversationId = async (firstMessage: string): Promise<string> => {
+    conversationIdRef.current ??= await createConversation(firstMessage);
+    return conversationIdRef.current;
+  };
+
+  const planItinerary = async (conversationId: string, conditions: PlanningConditions) => {
+    setNearyStatus("planning");
+    try {
+      const generation = await generateItineraryFromChat(conversationId, conditions);
+      if (generation.itinerary === null) {
+        appendMessage(createMessage("neary", getInfeasibleMessage(generation)));
         return;
       }
-    } else if (/역순|거꾸로/.test(user)) ids.reverse();
-    else if (/먼저|처음/.test(user) && mentioned.length) {
-      ids = [mentioned[0].id, ...ids.filter((id) => id !== mentioned[0].id)];
-    } else {
-      if (!ids.length && user === prompts[2]) {
-        respond(
-          user,
-          "아직 담은 장소가 없어요. “바다 여행”이나 “철도 여행”을 골라주시면 제가 장소부터 추천할게요.",
-        );
-        return;
+
+      setItinerary(generation.itinerary);
+      setIsItineraryOpen(true);
+      appendMessage(createMessage("neary", "일정을 완성했어요. 열린 창에서 하루 동선을 확인해 보세요."));
+    } catch (error) {
+      appendMessage(createMessage("neary", getGenerationErrorMessage(error), true));
+    }
+  };
+
+  const sendMessage = async (rawText: string) => {
+    const userMessage = rawText.trim();
+    if (userMessage === "" || isBusy || !isLoggedIn) return;
+
+    setInputText("");
+    setQuickReplies([]);
+    appendMessage(createMessage("user", userMessage));
+    setNearyStatus("answering");
+
+    try {
+      const conversationId = await getConversationId(userMessage);
+      const chatResponse = await sendConversationMessage(conversationId, userMessage);
+
+      appendMessage(createMessage("neary", chatResponse.reply));
+      setQuickReplies(chatResponse.chips);
+      if (chatResponse.action?.type === "plan_request") {
+        await planItinerary(conversationId, chatResponse.action.payload);
       }
-      for (const p of mentioned)
-        if (
-          !ids.some(
-            (id) => photos.find((x) => x.id === id)?.location === p.location,
-          )
-        )
-          ids.push(p.id);
-      if (!ids.length || /추천|추가/.test(user)) {
-        const sorted = [...unique].sort(
-          (a, b) =>
-            Number(b.category === category) - Number(a.category === category),
-        );
-        ids.push(
-          ...sorted
-            .filter(
-              (p) =>
-                !ids.some(
-                  (id) =>
-                    photos.find((x) => x.id === id)?.location === p.location,
-                ),
-            )
-            .slice(0, ids.length ? 1 : 3)
-            .map((p) => p.id),
-        );
-      }
+    } catch (error) {
+      appendMessage(createMessage("neary", getChatErrorMessage(error), true));
+    } finally {
+      setNearyStatus("idle");
     }
-    if (!ids.length) {
-      respond(user, "먼저 어떤 장면을 보고 싶은지 알려주세요.");
-      return;
-    }
-    const hour = user.match(/(오후\s*|오전\s*)?(\d{1,2})시(?!간)/);
-    let start = trip.start;
-    if (hour) {
-      const h = Number(hour[2]);
-      if (h < 24)
-        start =
-          String(
-            hour[1] ? (h % 12) + (hour[1].includes("오후") ? 12 : 0) : h,
-          ).padStart(2, "0") + ":00";
-    }
-    const pace = /버스|대중교통/.test(user)
-      ? "대중교통"
-      : /자동차|자가용/.test(user)
-        ? "자동차"
-        : /도보|걸어/.test(user)
-          ? "도보"
-          : trip.pace;
-    const plan = {
-      ...trip,
-      photoIds: ids,
-      id: trip.id || crypto.randomUUID(),
-      date:
-        user.includes("내일") || user.includes("오늘") || !trip.date
-          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-          : trip.date,
-      origin,
-      start,
-      pace,
-    };
-    const result = schedule(plan, photos);
-    respond(
-      user,
-      `${plan.date} ${origin} 출발로 제안해요. 첫 장소 도착은 ${start}, 이동 방식은 ${pace}로 잡았어요.\n${result.stops.map((st) => st.time + " " + st.photo.location).join(" → ")}\n첫 방문부터 약 ${result.total}분이에요. 이 일정으로 할까요?`,
-    );
-    setPending({ plan, base: JSON.stringify(trip) });
-  }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void sendMessage(inputText);
+  };
+
+  // Enter는 보내기, Shift+Enter는 줄바꿈. 한글 조합 중에 누른 Enter는 글자를 확정하는 용도라 보내지 않는다
+  const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+
+    event.preventDefault();
+    const isComposing = event.nativeEvent.isComposing || event.keyCode === 229;
+    if (!isComposing) void sendMessage(inputText);
+  };
+
   return (
-    <>
-      <section className={s.card} aria-label="Neary와 여행 대화">
-        <header>
-          <span className={s.orb} aria-hidden="true">
-            <Sparkles size={20} />
-          </span>
-          <div>
-            <h1>Neary</h1>
-            <small>TRAVEL PLANNER</small>
-          </div>
-        </header>
-        {!history.length && (
-          <>
-            <h2>어떤 동해 여행을<br />계획해 볼까요?</h2>
-            <p>출발역과 원하는 풍경을 알려주시면 방문 순서와 시간을 제안할게요.</p>
-          </>
-        )}
-        <div ref={transcript} className={s.transcript} role="log" aria-label="대화 기록" tabIndex={history.length ? 0 : undefined}>
-          {history.map((m, i) => (
-            <div key={i} className={s.turn}>
-              <small>나</small>
-              <p>{m.user}</p>
-              <small>Neary</small>
-              <p>{m.answer}</p>
-            </div>
-          ))}
+    <section className={styles.chat} aria-label="Neary와 여행 대화">
+      <header className={styles.chatHeader}>
+        <NearyAvatar size="large" />
+        <div>
+          <h1>Neary</h1>
+          <p>취향에서 일정까지, 하나의 대화로</p>
         </div>
-        {valid && (
-          <div className={s.choices}>
-            <button
-              className="button-primary"
-              onClick={() => {
-                apply(valid);
-                setPending(null);
-                respond("이 일정으로 할게", "여행 일정에 반영했어요. 일정 요약에서 방문 순서를 확인할 수 있어요.");
-              }}
-            >
-              이 일정으로 할게
-            </button>
-            <button
-              className="button-quiet"
-              onClick={() => {
-                setPending(null);
-                respond("제안 취소", "제안한 일정을 반영하지 않았어요.");
-              }}
-            >
-              제안 취소
-            </button>
+        <button
+          type="button"
+          className={styles.newChatButton}
+          aria-label="새 대화 시작"
+          onClick={startNewConversation}
+          disabled={isBusy}
+        >
+          <Plus size={18} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div ref={messageListRef} className={styles.messages} role="log" aria-label="대화 기록" tabIndex={0}>
+        <MessageBubble message={WELCOME_CHAT_MESSAGE} hideTime />
+        {messages.map((message) => <MessageBubble key={message.id} message={message} />)}
+        {isBusy && <TypingIndicator label={STATUS_LABELS[nearyStatus as Exclude<NearyStatus, "idle">]} />}
+
+        {!isLoggedIn && (
+          <div className={styles.inlineCard}>
+            <p>{NEARY_LOGIN_REQUIRED_MESSAGE}</p>
+            <button type="button" className="button-primary" onClick={onRequestLogin}>로그인하고 대화하기</button>
           </div>
         )}
-        <div className={s.choices}>
-          {(trip.id ? ["방문 순서 거꾸로", "장소 하나 더 추천"] : prompts).map((p) => (
-            <button type="button" key={p} onClick={() => send(p)}>
-              {p} ↗
-            </button>
-          ))}
-          {trip.id && !valid && (
-            <button type="button" onClick={onSave} disabled={saved}>
-              {saved ? "보관함에 저장됨" : "일정 저장"}
-            </button>
-          )}
-        </div>
-        <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <input
-            aria-label="Neary에게 여행 요청"
-            placeholder="Neary에게 여행 계획을 부탁하세요"
-            value={text}
-            maxLength={500}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
-            }}
-          />
-          <button disabled={!text.trim()} aria-label="메시지 보내기">
-            <ArrowUp size={19} />
+
+        {itinerary && !isItineraryOpen && !isBusy && (
+          <button type="button" className={styles.reopenButton} onClick={() => setIsItineraryOpen(true)}>
+            완성된 일정 다시 보기 <ArrowRight size={14} aria-hidden="true" />
           </button>
-        </form>
-        <small>대화형 시연 · 실제 AI 및 열차 시간표 미연동</small>
-      </section>
-      <PlanSummary trip={valid ?? trip} proposed={!!valid} />
-    </>
+        )}
+
+        {isLoggedIn && !isBusy && quickReplies.length > 0 && (
+          <div className={styles.quickReplies} aria-label="추천 질문">
+            {quickReplies.map((prompt) => (
+              <button type="button" key={prompt} onClick={() => void sendMessage(prompt)}>
+                {prompt} <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <form className={styles.composer} onSubmit={handleSubmit}>
+        <textarea
+          aria-label="Neary에게 여행 요청"
+          placeholder={isLoggedIn ? "어떤 장면을 보고 싶은지, 편하게 이야기해 주세요." : "로그인하면 Neary와 대화할 수 있어요."}
+          value={inputText}
+          maxLength={MAX_INPUT_LENGTH}
+          rows={2}
+          disabled={!isLoggedIn}
+          onChange={(event) => setInputText(event.target.value)}
+          onKeyDown={handleComposerKeyDown}
+        />
+        <div className={styles.composerFooter}>
+          <small>AI 답변은 틀릴 수 있어요 · 열차 시간과 경로는 출발 전에 한 번 더 확인해 주세요</small>
+          <button type="submit" disabled={inputText.trim() === "" || isBusy || !isLoggedIn} aria-label="메시지 보내기">
+            <ArrowUp size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </form>
+
+      {itinerary && isItineraryOpen && (
+        <ItineraryPopup itinerary={itinerary} onClose={() => setIsItineraryOpen(false)} onOpenSaved={onOpenSaved} />
+      )}
+    </section>
   );
 }
 
-function PlanSummary({ trip, proposed }: { trip: TripPlan; proposed: boolean }) {
-  const { stops, total } = schedule(trip, photos);
-  const planned = !!trip.id;
-  const status = proposed ? "확정 전 제안" : planned ? "확정된 일정" : stops.length ? "담아 둔 장소" : "시작 전";
+function NearyAvatar({ size = "small" }: { size?: "small" | "large" }) {
+  const isLarge = size === "large";
 
   return (
-    <aside className={s.summary} aria-labelledby="neary-plan-summary">
-      <div className={s.summaryHeading}>
-        <h2 id="neary-plan-summary">일정 요약</h2>
-        <span>{status}</span>
+    <span className={`${styles.avatar} ${isLarge ? styles.avatarLarge : ""}`} aria-hidden="true">
+      <Sparkles size={isLarge ? 18 : 15} />
+    </span>
+  );
+}
+
+function MessageBubble({ message, hideTime = false }: { message: ChatMessage; hideTime?: boolean }) {
+  const isUser = message.author === "user";
+
+  return (
+    <div className={`${styles.messageRow} ${isUser ? styles.userRow : styles.nearyRow}`}>
+      {!isUser && <NearyAvatar />}
+      <div className={styles.messageBody}>
+        {!isUser && <span className={styles.author}>NEARY</span>}
+        <p className={`${styles.bubble} ${message.isError ? styles.errorBubble : ""}`}>
+          <span className="sr-only">{isUser ? "나: " : "Neary: "}</span>
+          {message.text}
+        </p>
+        {!hideTime && <time className={styles.time}>{formatSentTime(message.sentAt)}</time>}
       </div>
-      {!stops.length ? (
-        <p>대화를 시작하면 일정이 여기에 표시돼요.</p>
-      ) : (
-        <>
-          {planned && <p>{trip.date} · {trip.origin} 출발</p>}
-          <ol>
-            {stops.slice(0, 3).map(({ photo, time }) => (
-              <li key={photo.id}>
-                {planned && <span>{time}</span>}
-                {photo.location}
-              </li>
-            ))}
-          </ol>
-          {stops.length > 3 && <p>외 {stops.length - 3}곳</p>}
-          {planned && <p className={s.summaryTotal}>{trip.pace} · 예시 소요 {total}분</p>}
-        </>
-      )}
-    </aside>
+    </div>
+  );
+}
+
+function TypingIndicator({ label }: { label: string }) {
+  return (
+    <div className={`${styles.messageRow} ${styles.nearyRow}`} role="status">
+      <NearyAvatar />
+      <div className={styles.messageBody}>
+        <span className={styles.author}>NEARY</span>
+        <div className={`${styles.bubble} ${styles.typing}`}>
+          <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+          <span>{label}</span>
+        </div>
+      </div>
+    </div>
   );
 }

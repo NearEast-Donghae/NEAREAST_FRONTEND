@@ -1,19 +1,17 @@
+import type { AuthUser } from "@/lib/api/auth-api";
 import { NearieChat } from "./nearie-chat";
-import type { TripPlan } from "@/lib/neareast-trip";
-import s from "./nearie.module.css";
+import styles from "./nearie.module.css";
 
-type Props = {
-  trip: TripPlan;
-  setTrip: (trip: TripPlan) => void;
-  onSave: () => void;
-  saved: boolean;
-  preferred: string[];
+type PlannerViewProps = {
+  currentUser: AuthUser | null;
+  onRequestLogin: () => void;
+  onOpenSaved: () => void;
 };
 
-export function PlannerView({ trip, setTrip, onSave, saved, preferred }: Props) {
+export function PlannerView({ currentUser, onRequestLogin, onOpenSaved }: PlannerViewProps) {
   return (
-    <main className={`page-shell ${s.layout}`}>
-      <NearieChat trip={trip} apply={setTrip} preferred={preferred} onSave={onSave} saved={saved} />
+    <main className={`page-shell ${styles.layout}`}>
+      <NearieChat currentUser={currentUser} onRequestLogin={onRequestLogin} onOpenSaved={onOpenSaved} />
     </main>
   );
 }
