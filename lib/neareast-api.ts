@@ -74,6 +74,8 @@ export type Job = {
 };
 export type ApiPlan = {
   id: string;
+  /** Neary와의 대화에서 만든 일정이면 그 대화. 수정 요청은 이 대화로 이어 간다. */
+  conversationId?: string | null;
   revision: number;
   title: string;
   startsAt: string | null;

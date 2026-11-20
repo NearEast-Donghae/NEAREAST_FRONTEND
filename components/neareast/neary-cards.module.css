@@ -1,0 +1,95 @@
+/* Neary 답변 아래에 붙는 결과 카드. nearie.module.css의 .inlineCard와 같은 결을 쓴다. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-left: 40px;
+  padding: 16px 18px;
+  border: 1px solid var(--near-line);
+  border-radius: 12px;
+  background: #1b1e18;
+  animation: cardEnter .35s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes cardEnter { from { opacity: 0; transform: translateY(6px); } }
+.title { margin: 0; color: #e7e7dd; font-size: 13px; font-weight: 500; }
+.title span { margin-left: 6px; color: #9da08f; font-weight: 400; }
+.description { margin: 0; color: #d0d1c6; font-size: 13px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.meta { margin: 0; color: #a9ab9d; font-size: 12px; line-height: 1.6; }
+
+.photoGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.photo { position: relative; overflow: hidden; border-radius: 12px; background: #23251f; aspect-ratio: 0.82; }
+.photoOpen { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.photoOpen img { object-fit: cover; transition: transform .5s cubic-bezier(.2, .7, .2, 1), filter .3s; }
+.photoOpen:hover img, .photoOpen:focus-visible img { transform: scale(1.04); filter: brightness(.85); }
+.photoLabel {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #171a15c9;
+  color: #e7e7dd;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.addButton {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #f0eee75c;
+  border-radius: 50%;
+  background: #171a15c9;
+  color: #eeede5;
+  cursor: pointer;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.addButton:hover { border-color: var(--near-accent); }
+.addButton.isAdded { border-color: var(--near-accent); background: var(--near-accent); color: #171914; }
+.addInline { position: static; flex: none; }
+
+.strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.thumb { position: relative; flex: 0 0 96px; overflow: hidden; border: 0; border-radius: 10px; padding: 0; background: #23251f; aspect-ratio: 1; cursor: pointer; }
+.thumb img { object-fit: cover; }
+
+.spotList { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.spot { display: flex; align-items: center; gap: 12px; }
+.spotThumb { position: relative; flex: none; overflow: hidden; width: 52px; height: 52px; border-radius: 10px; background: #23251f; }
+.spotThumb img { object-fit: cover; }
+.spotBody { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.spotBody strong { overflow: hidden; color: #e7e7dd; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.spotBody small { color: #9da08f; font-size: 11px; }
+.textButton, .moreButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  padding: 6px 4px;
+  background: transparent;
+  color: #c4cba2;
+  font-size: 12px;
+  cursor: pointer;
+}
+.textButton:disabled { opacity: .45; cursor: default; }
+.moreButton { align-self: flex-start; padding-left: 0; }
+.textButton:hover:not(:disabled), .moreButton:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.legs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.legs li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.legs span { color: #e7e7dd; font-size: 13px; }
+.legs small { color: #a9ab9d; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .card { margin-left: 0; padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+  .photoOpen img { transition: none; }
+}

@@ -355,6 +355,8 @@ export function NeareastApp() {
               photos={allPhotos}
               userId={user.id}
               onOpenSaved={() => { setTab("trips"); nav("saved"); }}
+              onOpenPhoto={setDetail}
+              onToggleTrip={add}
             />
           )}
           {section === "saved" && user && (

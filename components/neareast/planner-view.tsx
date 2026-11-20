@@ -11,6 +11,8 @@ type Props = {
   onSave: () => void;
   saved: boolean;
   preferred: string[];
+  onOpenPhoto: (photo: import("@/lib/neareast-data").Photo) => void;
+  onToggleTrip: (photo: import("@/lib/neareast-data").Photo) => void;
 };
 
 export function PlannerView({
@@ -22,6 +24,8 @@ export function PlannerView({
   photos,
   userId,
   onOpenSaved,
+  onOpenPhoto,
+  onToggleTrip,
 }: Props) {
   return (
     <main className={`page-shell ${s.layout}`}>
@@ -34,6 +38,8 @@ export function PlannerView({
         preferred={preferred}
         onSave={onSave}
         saved={saved}
+        onOpenPhoto={onOpenPhoto}
+        onToggleTrip={onToggleTrip}
       />
     </main>
   );
