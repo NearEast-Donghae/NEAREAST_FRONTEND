@@ -39,6 +39,7 @@ export function NeareastApp() {
     [accountOpen, setAccountOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null),
     [photos, setPhotos] = useState<Photo[]>([]);
+  const [catalogPlaces, setCatalogPlaces] = useState<Place[]>([]);
   const [allPhotos, setAllPhotos] = useState<Photo[]>([]),
     [personalPhotos, setPersonalPhotos] = useState<PersonalPhoto[]>([]);
   const [likes, setLikes] = useState<string[]>([]),
@@ -49,6 +50,7 @@ export function NeareastApp() {
     [error, setError] = useState("");
   const [accountMode, setAccountMode] = useState<AccountMode>("login");
   const pending = useRef(new Set<string>());
+  const afterLogin = useRef<(() => void) | null>(null);
   const refresh = useCallback(async () => {
     const [places, profile] = await Promise.all([
       allItems<Place>("/places"),
@@ -82,6 +84,7 @@ export function NeareastApp() {
       ]);
     } else setTastes([]);
     setUser(profile);
+    setCatalogPlaces(places);
     const combined = [
       ...new Map(
         [...publicPhotos, ...savedPhotos, ...owned].map((photo) => [
@@ -115,7 +118,8 @@ export function NeareastApp() {
   }, [refresh]);
   useEffect(() => {
     function expire() {
-      if (user) setAccountOpen(true);
+      if (!user) return;
+      setAccountOpen(true);
       setUser(null);
       setSaved([]);
       setLikes([]);
@@ -130,7 +134,11 @@ export function NeareastApp() {
   function guard(action: () => void) {
     if (loading) return;
     if (user) action();
-    else setAccountOpen(true);
+    else {
+      afterLogin.current = action;
+      setAccountMode("login");
+      setAccountOpen(true);
+    }
   }
   function nav(next: SectionId) {
     setDetail(null);
@@ -302,6 +310,7 @@ export function NeareastApp() {
           )}
           {section === "map" && (
             <MapView
+              places={catalogPlaces}
               photos={photos}
               likes={likes}
               saved={saved}
@@ -404,12 +413,15 @@ export function NeareastApp() {
           initialMode={accountMode}
           tastes={tastes}
           photos={photos}
-          onClose={() => { setAccountOpen(false); void refresh().catch((error) => setError(error.message)); }}
+          onClose={() => { afterLogin.current = null; setAccountOpen(false); void refresh().catch((error) => setError(error.message)); }}
           onAuthenticated={setUser}
           onDone={async () => {
             await refresh();
             setAccountOpen(false);
             setLanding(false);
+            const resume = afterLogin.current;
+            afterLogin.current = null;
+            resume?.();
           }}
         />
       )}

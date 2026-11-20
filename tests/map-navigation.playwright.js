@@ -40,9 +40,10 @@ async (page) => {
       });
       for (let round = 0; round < 3; round++) {
         await navigation.getByRole("button", { name: "지도", exact: true }).click();
-        await check.locator(".leaflet-container").waitFor();
+        const frame = check.frameLocator("iframe.concept-map-frame");
+        await frame.locator(".map-art").waitFor();
         if (round === 1) {
-          await check.locator(".leaflet-marker-icon").first().press("Enter");
+          await frame.locator(".marker").first().press("Enter");
         }
         await navigation.getByRole("button", { name: "Neary", exact: true }).click();
         if (scenario.authenticated) {
