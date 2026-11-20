@@ -5,6 +5,7 @@ import { SiteHeader } from "./site-header";
 import { ExploreView } from "./explore-view";
 import { MapView } from "./map-view";
 import { PlannerView } from "./planner-view";
+import { TripTray } from "./trip-tray";
 import { SavedView, type SavedTab } from "./saved-view";
 import { AccountDialog } from "./account-dialog";
 import { MyPageView } from "./my-page-view";
@@ -15,6 +16,7 @@ import { CreditsDialog } from "./credits-dialog";
 import type { PersonalPhoto } from "./personal-photos";
 import type { Photo, SectionId, PhotoCategory } from "@/lib/neareast-data";
 import { newTrip, type TripPlan } from "@/lib/neareast-trip";
+import { useSimilarPhotos } from "@/lib/similar-photos";
 import {
   api,
   allItems,
@@ -27,6 +29,10 @@ import {
   type Place,
   type User,
 } from "@/lib/neareast-api";
+
+// 백엔드 계획 요청이 받는 selectedPhotoIds 최대 개수와 같다
+const MAX_TRIP_PHOTOS = 30;
+const NO_PHOTO_IDS: string[] = [];
 
 export function NeareastApp() {
   const [landing, setLanding] = useState(true),
@@ -193,21 +199,18 @@ export function NeareastApp() {
         setError("장소 이름은 확인됐지만 이동 기준 좌표가 아직 없어요. 사진은 보관함에 저장할 수 있어요.");
         return;
       }
-      setDetail(null);
-      setTrip((current) => {
-        const existing = current.photoIds.find(
-          (id) =>
-            allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
-        );
-        return {
-          ...newTrip(),
-          photoIds: existing
-            ? current.photoIds.filter((id) => id !== existing)
-            : [...current.photoIds, photo.id],
-        };
-      });
-      setSection("planner");
-      window.scrollTo(0, 0);
+      // 담아도 화면은 그대로 둔다. 다 고른 뒤 오른쪽 아래 버튼으로 Neary에게 넘어간다.
+      if (!trip.photoIds.includes(photo.id) && trip.photoIds.length >= MAX_TRIP_PHOTOS) {
+        setError(`사진은 ${MAX_TRIP_PHOTOS}장까지 담을 수 있어요.`);
+        return;
+      }
+      // 같은 장소의 사진도 장면이 다르면 따로 담는다. 무엇을 찍고 싶은지가 추천의 기준이다.
+      setTrip((current) => ({
+        ...newTrip(),
+        photoIds: current.photoIds.includes(photo.id)
+          ? current.photoIds.filter((id) => id !== photo.id)
+          : [...current.photoIds, photo.id],
+      }));
     });
   async function upload(file: File, scene?: Omit<Photo, "image">) {
     const body = new FormData();
@@ -241,14 +244,20 @@ export function NeareastApp() {
     setSection("explore");
     await refresh();
   }
-  const selected = allPhotos
-    .filter((photo) =>
-      trip.photoIds.some(
-        (id) =>
-          allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
-      ),
-    )
-    .map((photo) => photo.id);
+  function accountDeleted() {
+    // 계정이 이미 없으므로 먼저 로그아웃 상태로 바꾼다. 그대로 두면 세션 만료 안내가 뜬다.
+    if (user) {
+      sessionStorage.removeItem(`neareast-history:${user.id}`);
+      sessionStorage.removeItem(`neareast-job:${user.id}`);
+    }
+    setUser(null);
+    setTrip(newTrip());
+    setSection("explore");
+    void refresh().catch((error) => setError(error.message));
+  }
+  const selected = trip.photoIds;
+  const similarToDetail = useSimilarPhotos(detail ? [detail.id] : NO_PHOTO_IDS, catalogPlaces, 6);
+  const similarToTrip = useSimilarPhotos(trip.photoIds, catalogPlaces, 12);
   return (
     <>
       {landing ? (
@@ -306,6 +315,7 @@ export function NeareastApp() {
               onToggleSave={save}
               onToggleTrip={add}
               onCredits={() => setCredits(true)}
+              similarToTrip={similarToTrip}
             />
           )}
           {section === "map" && (
@@ -330,7 +340,7 @@ export function NeareastApp() {
           )}
           {section === "mypage" && user && (
             <MyPageView currentUser={user} onUserUpdated={setUser}
-              onLogout={() => void mutate("logout", logout)} onAccountDeleted={() => void refresh()} />
+              onLogout={() => void mutate("logout", logout)} onAccountDeleted={accountDeleted} />
           )}
           {section === "planner" && user && (
             <PlannerView
@@ -385,6 +395,13 @@ export function NeareastApp() {
             />
           )}
           </div>
+          {(section === "explore" || section === "map") && (
+            <TripTray
+              photos={allPhotos.filter((photo) => trip.photoIds.includes(photo.id))}
+              onPlan={() => nav("planner")}
+              onClear={() => setTrip(newTrip())}
+            />
+          )}
           <PhotoDetailDialog
             photo={detail}
             actionError={error}
@@ -400,6 +417,8 @@ export function NeareastApp() {
               nav("map");
             }}
             onCredits={() => setCredits(true)}
+            similarPhotos={similarToDetail}
+            onOpenPhoto={setDetail}
           />
           <CreditsDialog
             open={credits}

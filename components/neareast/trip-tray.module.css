@@ -1,0 +1,73 @@
+.tray {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 12px;
+  border: 1px solid #f0eee73d;
+  border-radius: 999px;
+  background: #171a15f2;
+  box-shadow: 0 12px 32px #0000007a;
+  backdrop-filter: blur(12px);
+  animation: trayIn .28s cubic-bezier(.2, .7, .2, 1);
+}
+@keyframes trayIn { from { opacity: 0; transform: translateY(12px); } }
+.thumbnails { display: flex; }
+.thumbnail {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 2px solid #171a15;
+  border-radius: 50%;
+  background: #23251f;
+}
+.thumbnail + .thumbnail { margin-left: -12px; }
+.thumbnail img { object-fit: cover; }
+.count { margin: 0; color: #c9c9be; font-size: 12px; white-space: nowrap; }
+.count strong { color: var(--near-ink); font-weight: 600; }
+.planButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--near-accent);
+  color: #171914;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s;
+}
+.planButton:hover { background: #d9dbc9; }
+.planButton svg { width: 15px; height: 15px; }
+.clearButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--near-muted);
+  cursor: pointer;
+}
+.clearButton:hover { background: #ffffff12; color: var(--near-ink); }
+.clearButton svg { width: 16px; height: 16px; }
+/* 760px 이하에서는 아래쪽 탭 메뉴(61px) 위에 띄운다 */
+@media (max-width: 760px) {
+  .tray { bottom: calc(73px + env(safe-area-inset-bottom)); z-index: 39; }
+}
+@media (max-width: 560px) {
+  .tray { right: 12px; left: 12px; gap: 8px; justify-content: space-between; }
+  .thumbnails { display: none; }
+  .planButton { padding: 0 14px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .tray { animation: none; } }

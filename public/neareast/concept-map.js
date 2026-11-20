@@ -73,18 +73,14 @@ function photoCard(photo, index) {
   const place = displayPlace(photo), liked = catalog.likes.includes(photo.id), saved = catalog.saved.includes(photo.id);
   const selected = catalog.selected.includes(photo.id);
   const shape = photo.aspect === "portrait" || index % 4 === 0 ? "tall" : "short";
-  const status = Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
-    ? "장소 대표 위치 · 정확한 촬영 지점과 다를 수 있어요"
-    : "장소 좌표 미등록 · 개념도 표시는 촬영 좌표가 아니에요";
   const id = escapeHtml(photo.id), title = escapeHtml(photo.displayTitle);
   return '<article class="photo-card ' + shape + '" data-photo="' + id + '" data-context="map">'
     + '<img src="/api/backend/photos/' + encodeURIComponent(photo.id) + '/image" alt="' + title + '" loading="lazy">'
     + '<button class="photo-open" data-action="photo" data-id="' + id + '" aria-label="' + title + ' 사진 정보 보기" aria-expanded="false"></button>'
-    + '<div class="photo-front-caption"><h3>' + title + "</h3><p>" + escapeHtml(place.name) + "</p></div>"
     + '<section class="photo-info glass" aria-label="사진 정보" inert><button class="photo-close" data-action="close-photo" aria-label="사진 정보 닫기">' + icon("close") + "</button>"
-    + "<h3>" + escapeHtml(place.name) + "</h3><p>" + escapeHtml(place.address || "주소 정보 미등록") + '<br><span class="tiny">' + (place.address ? "등록된 장소 대표 주소" : "주소 확인이 필요해요") + "</span></p>"
+    + "<h3>" + escapeHtml(place.name) + "</h3>" + (place.address ? "<p>" + escapeHtml(place.address) + "</p>" : "")
     + '<div class="source-line">' + sourceMarkup(photo) + "<span>" + escapeHtml(photo.photographedAt || "촬영 시기 미상") + "</span></div>"
-    + '<span class="status-note">' + status + '</span><div class="info-bottom">'
+    + '<div class="info-bottom">'
     + '<button class="outline-btn" data-action="detail" data-id="' + id + '">장소 상세 ' + icon("arrow") + "</button>"
     + '<button class="outline-btn" data-action="add-plan" data-id="' + id + '">' + (selected ? "여행에서 빼기" : "여행에 담기") + " " + icon("plus") + "</button></div></section>"
     + '<div class="photo-actions"><button class="photo-action ' + (liked ? "liked" : "") + '" data-action="like" data-id="' + id + '" aria-label="' + title + ' 좋아요" aria-pressed="' + liked + '">' + icon("heart") + "<span>" + (photo.apiLikeCount ?? 0) + "</span></button>"
@@ -113,7 +109,7 @@ function mapSelection() {
   const photo = findPhoto(activePhoto);
   if (!photo) return '<div><strong>사진에서 출발할 곳을 찾아보세요.</strong><p>사진을 누르면 장소 정보가 펼쳐져요.</p></div>';
   const place = displayPlace(photo);
-  return icon(place.kind === "station" ? "train" : "pin") + "<div><strong>" + escapeHtml(place.name) + "</strong><p>" + (diagramPosition(place) ? "개념도 위치 · 실제 길찾기용 아님" : "개념도 범위 밖 또는 위치 정보 미등록") + "</p></div>";
+  return icon(place.kind === "station" ? "train" : "pin") + "<div><strong>" + escapeHtml(place.name) + "</strong>" + (diagramPosition(place) ? "" : "<p>지도 범위 밖의 장소예요</p>") + "</div>";
 }
 function mapPage() {
   const filtered = filteredPhotos();

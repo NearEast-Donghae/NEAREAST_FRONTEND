@@ -22,14 +22,11 @@
   margin: 0 0 16px;
   height: auto;
   aspect-ratio: var(--photo-ratio, 1);
+  border: 0;
   border-radius: 4px;
 }
 .masonry img {
   filter: none;
-}
-.masonry :global(.photo-caption),
-.masonry :global(.photo-open-label) {
-  display: none;
 }
 .panel {
   padding: clamp(20px, 4vw, 42px);
@@ -148,7 +145,7 @@
 /* 좋아요 순: .masonry와 같은 모양을 열(column)별로 직접 쌓아 만든다 */
 .rankedColumns { display: flex; align-items: flex-start; gap: 16px; }
 .rankedColumn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.rankedColumn article:global(.photo-card) { width: 100%; height: auto; margin: 0; aspect-ratio: var(--photo-ratio, 1); border-radius: 4px; }
+.rankedColumn article:global(.photo-card) { width: 100%; height: auto; margin: 0; aspect-ratio: var(--photo-ratio, 1); border: 0; border-radius: 4px; }
 .rankedColumn img { filter: none; }
 .rankedColumn :global(.photo-caption),
 .rankedColumn :global(.photo-open-label) { display: none; }

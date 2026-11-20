@@ -5,6 +5,7 @@ import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
 import type { Photo, PhotoCategory } from "@/lib/neareast-data";
 import { allItems } from "@/lib/neareast-api";
+import { SimilarPhotos } from "./similar-photos";
 import { countPhotoLikes } from "@/lib/photo-likes";
 import { buildRelatedChips, hasAllLabels, matchesSearch, type RefineChip, type TagNames } from "@/lib/photo-chips";
 import styles from "./journal.module.css";
@@ -94,6 +95,7 @@ type Props = {
   onOpenPhoto: (p: Photo) => void;
   onToggleSave: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
+  similarToTrip: Photo[];
   onCredits: () => void;
 };
 export function ExploreView({
@@ -110,6 +112,7 @@ export function ExploreView({
   onToggleSave,
   onToggleTrip,
   onCredits,
+  similarToTrip,
 }: Props) {
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]),
     [isTasteOnly, setIsTasteOnly] = useState(false),
@@ -155,6 +158,7 @@ export function ExploreView({
   return (
     <main className="page-shell">
       <h1 className="sr-only">동해 사진 탐색</h1>
+      <SimilarPhotos title="담은 장면과 닮은 사진" photos={similarToTrip} layout="row" onOpen={onOpenPhoto} />
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">

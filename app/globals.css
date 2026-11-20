@@ -295,29 +295,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .photo-card-wide { height: 345px; }
 .photo-card-featured { grid-column: span 2; height: 400px; }
 .photo-card-image { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
-.photo-card-image img { object-fit: cover; filter: brightness(.74) saturate(.75); transition: transform .65s cubic-bezier(.2,.7,.2,1), filter .4s; }
-.photo-card:hover .photo-card-image img { transform: scale(1.04); filter: brightness(.86) saturate(.89); }
-.photo-card-shade { position: absolute; inset: 25% 0 0; background: linear-gradient(180deg, transparent 0%, #10120e19 28%, #10120ee3 100%); }
-.photo-category { position: absolute; top: 17px; left: 17px; display: inline-flex; align-items: center; border: 1px solid #f0eee74a; padding: 5px 9px; color: #efeee6; background: #1416114a; font-size: 9px; backdrop-filter: blur(8px); }
+.photo-card-image img { object-fit: cover; transition: transform .65s cubic-bezier(.2,.7,.2,1), filter .3s; }
+.photo-card:hover .photo-card-image img, .photo-card:focus-within .photo-card-image img { transform: scale(1.03); filter: brightness(.82); }
+/* 사진 위에는 글을 올리지 않는다. 버튼은 마우스를 올리거나 키보드로 들어왔을 때만 보이고, 터치 화면에서는 늘 보인다. */
+@media (hover: hover) and (pointer: fine) {
+  .photo-card .photo-card-actions, .photo-card .photo-add-button { opacity: 0; transition: opacity .2s; }
+  .photo-card:hover .photo-card-actions, .photo-card:focus-within .photo-card-actions,
+  .photo-card:hover .photo-add-button, .photo-card:focus-within .photo-add-button,
+  .photo-card .photo-add-button.is-selected { opacity: 1; }
+}
 .photo-selected { position: absolute; top: 17px; right: 17px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c9ceb7aa; padding: 5px 9px; color: #e4e8d3; background: #171a138c; font-size: 9px; }
 .photo-selected span { width: 5px; height: 5px; border-radius: 50%; background: var(--near-accent); }
 .photo-like-button { display: inline-flex; min-height: 36px; min-width: 44px; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 1px solid #f0eee75c; border-radius: 20px; background: #171a15e8; color: #f4f2e8; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin-bottom: 80px; }
 .photo-like-button svg { width: 15px; height: 15px; }
 .photo-like-button[aria-pressed="true"] { color: #ffc4bd; }
 .photo-like-button[aria-pressed="true"] svg { fill: currentColor; }
-.photo-card:has(.photo-like-button) .photo-selected { top: 52px; left: 17px; right: auto; }
+.photo-card:has(.photo-like-button) .photo-selected { top: 14px; left: 14px; right: auto; }
 @media (max-width: 700px) {
   .photo-card .photo-like-button { min-height: 32px; }
-  .photo-card:has(.photo-like-button) .photo-selected { top: 38px; left: 8px; right: auto; }
+  .photo-card:has(.photo-like-button) .photo-selected { top: 8px; left: 8px; right: auto; }
 }
-/* 글이 오른쪽 아래 "여행에 담기" 버튼과 겹치지 않게 오른쪽을 비워 둔다 */
-.photo-card-copy { position: absolute; right: 128px; bottom: 19px; left: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: #f0eee7; pointer-events: none; }
-.photo-location { display: inline-flex; align-items: center; gap: 5px; color: #d0d0c5; font-size: 9px; }
-.photo-location svg { width: 11px; height: 11px; }
-.photo-card-copy strong { font-size: 17px; font-weight: 400; letter-spacing: -.02em; }
-.photo-caption { max-width: 360px; color: #c5c5b9; font-size: 10px; line-height: 1.65; }
-.photo-open-label { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; color: #d4d6c2; font-size: 9px; letter-spacing: .04em; }
-.photo-open-label svg { width: 12px; height: 12px; }
 /* 오른쪽 위: 좋아요 · 저장을 한 줄로 */
 .photo-card-actions { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }
 .photo-icon-button { height: 36px; min-width: 36px; width: 36px; border-radius: 50%; }
@@ -706,13 +703,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .photo-card, .photo-card-landscape, .photo-card-wide, .photo-card-portrait, .photo-card-featured { height: 260px; grid-column: auto; }
   .photo-card:nth-child(5n+2), .photo-card:nth-child(5n+4) { height: 315px; }
-  .photo-card-copy { right: 10px; bottom: 46px; left: 10px; gap: 5px; }
-  .photo-category { top: 9px; left: 9px; padding: 4px 6px; font-size: 7px; }
   .photo-selected { top: 9px; right: 7px; gap: 4px; padding: 4px 5px; font-size: 7px; }
-  .photo-location { font-size: 7px; }
-  .photo-card-copy strong { font-size: 12px; line-height: 1.35; }
-  .photo-caption { font-size: 8px; line-height: 1.45; }
-  .photo-open-label { font-size: 7px; }
   .photo-card-actions { top: 6px; right: 6px; gap: 4px; }
   .photo-icon-button { height: 32px; min-width: 32px; width: 32px; }
   .photo-add-button { right: 8px; bottom: 9px; height: 28px; }
@@ -813,7 +804,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .button-primary { padding-inline: 12px; font-size: 9px; }
   .photo-card, .photo-card-landscape, .photo-card-wide, .photo-card-portrait, .photo-card-featured { height: 240px; }
   .photo-card:nth-child(5n+2), .photo-card:nth-child(5n+4) { height: 285px; }
-  .photo-caption { display: none; }
   .discover-banner > button { width: 107px; }
   .map-selected-actions { gap: 7px; }
   .map-selected-actions .button-quiet { font-size: 8px; }
