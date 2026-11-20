@@ -184,7 +184,7 @@
 
 html { scroll-behavior: smooth; background: var(--near-bg); }
 .concept-map-frame{display:block;width:100%;height:calc(100dvh - 76px);border:0;background:#101012}@media(max-width:800px){.concept-map-frame{height:calc(100dvh - 125px)}}
- body.neareast-body { margin: 0; background: var(--near-bg); color: var(--near-ink); font-family: "Noto Sans KR", Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
+ body.neareast-body { margin: 0; background: var(--near-bg); color: var(--near-ink); font-family: "Busan Dandi Gothic", "Noto Sans KR", Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--near-accent); outline-offset: 3px; }
