@@ -129,7 +129,7 @@ function FocusPlace({ photo }: { photo?: Photo }) {
         map.flyTo([latitude, longitude], 14, { duration, easeLinearity: 0.25 });
       }
     }
-    return () => { map.stop(); };
+    // MapContainer removes the map and cancels its animations before child cleanup.
   }, [map, latitude, longitude]);
   return null;
 }

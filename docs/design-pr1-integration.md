@@ -36,3 +36,7 @@ Neary 화면은 기존 `/plan-proposals` 비동기 작업, 추가 조건 질문,
 - 개발 모드 표시가 모바일 메뉴를 가리는 문제는 devIndicators 비활성화로 해결했다. 빌드·런타임 오류 표시는 유지된다.
 
 실행 환경은 기존 `.env.example`의 `NEAREAST_API_URL`을 따른다. 실제 `.env.local`과 백엔드 키는 커밋하지 않는다.
+
+## 지도 종료 오류 수정
+
+초기 검증에서 지도 → Neary 전환 시 발생하는 `_leaflet_pos` 예외를 놓쳤다. MapContainer가 지도를 제거한 뒤 FocusPlace의 정리 함수가 `map.stop()`을 다시 호출하는 것이 원인이었다. 지도 제거와 애니메이션 정리는 MapContainer에 맡기고 중복 호출을 제거했다. 수정 후 Playwright MCP에서 데스크톱 비로그인·모바일 모션 감소·데스크톱 로그인 상태의 전환 27회를 실행했으며 pageerror는 없었다. 재현 스크립트는 `tests/map-navigation.playwright.js`이다. 전용 테스트 브라우저 컨텍스트에서 실행하며 생성한 QA 계정은 검증 후 정리한다.
