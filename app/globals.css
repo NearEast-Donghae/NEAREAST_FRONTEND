@@ -191,10 +191,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .app-frame { min-height: 100vh; overflow: clip; background: radial-gradient(ellipse at 78% 0%, rgba(94, 99, 77, .09), transparent 35%), var(--near-bg); }
 .site-header { height: 76px; display: grid; grid-template-columns: auto minmax(130px, 1fr) auto auto; align-items: center; gap: 31px; padding: 0 clamp(24px, 5.2vw, 86px); border-bottom: 1px solid var(--near-line); position: sticky; top: 0; z-index: 30; background: rgba(17, 19, 16, .91); backdrop-filter: blur(22px); }
 .brand-lockup { display: inline-flex; align-items: center; gap: 11px; border: 0; background: transparent; padding: 0; cursor: pointer; }
-.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #c4c7ae88; color: var(--near-accent); font: italic 19px/1 var(--near-serif); transform: rotate(45deg); }
-.brand-mark:first-letter { transform: rotate(-45deg); }
-.brand-word { font-size: 16px; letter-spacing: .16em; font-weight: 600; white-space: nowrap; }
-.brand-word span { color: var(--near-accent); font-weight: 400; }
+/* 헤더 로고: 예전 글자 로고(16px)와 비슷한 크기 — 높이만 정하고 가로는 비율대로 */
+.brand-logo { display: block; width: auto; height: 18px; }
 .header-note { color: #77796f; font-size: 10px; letter-spacing: .055em; margin: 0; }
 .desktop-nav { position: relative; display: flex; align-items: center; gap: clamp(21px, 3vw, 43px); height: 100%; }
 .nav-link { position: relative; height: 100%; display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; background: transparent; color: #97998e; font-size: 12px; white-space: nowrap; cursor: pointer; transition: color .2s; }
@@ -655,8 +653,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .app-frame { padding-bottom: 64px; }
   .site-header { height: 62px; grid-template-columns: auto 1fr auto; gap: 8px; padding: 0 17px; }
   .brand-lockup { gap: 8px; }
-  .brand-mark { width: 23px; height: 23px; font-size: 15px; }
-  .brand-word { font-size: 12px; letter-spacing: .14em; }
+  .brand-logo { height: 14px; }
   .desktop-nav { display: none; }
   .account-shortcut { justify-self: end; min-height: 31px; padding: 6px 9px; font-size: 9px; }
   .account-shortcut svg { width: 12px; height: 12px; }
@@ -797,7 +794,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 @media (max-width: 390px) {
   .site-header { padding-inline: 12px; }
-  .brand-word { font-size: 11px; }
+  .brand-logo { height: 13px; }
   .page-shell { width: calc(100% - 26px); }
   .hero-copy h1 { font-size: 47px; }
   .hero-actions { gap: 11px; }

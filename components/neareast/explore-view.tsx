@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
@@ -34,25 +34,117 @@ function useGalleryColumnCount(): number {
   return columnCount;
 }
 
+// 한꺼번에 화면에 들어온 카드끼리는 이 간격으로 차례차례 떠오른다 (너무 늦지 않게 8장까지만 늘린다)
+const REVEAL_STAGGER_MS = 55;
+const MAX_STAGGER_STEPS = 8;
+
+/**
+ * 스크롤해서 새로 들어온 카드에 data-revealed를 붙여 차례차례 떠오르게 한다.
+ * class 대신 data 속성을 쓰는 이유: React가 className을 다시 그려도 지워지지 않아, 이미 나타난 카드가 다시 숨지 않는다.
+ */
+function revealCards(cards: HTMLElement[]): void {
+  cards.forEach((card, order) => {
+    card.style.setProperty("--reveal-delay", `${Math.min(order, MAX_STAGGER_STEPS) * REVEAL_STAGGER_MS}ms`);
+    card.setAttribute("data-revealed", "");
+  });
+}
+
+// 사진 수백 장을 다시 그리는 동안은 브라우저가 바빠 움직임이 늦게 시작된다.
+// 그 사이 카드가 빈칸으로 보이지 않도록, 이미 화면에 있는 카드는 움직임 없이 바로 보여 준다
+function showCardsImmediately(cards: HTMLElement[]): void {
+  cards.forEach((card) => card.setAttribute("data-revealed", "instant"));
+}
+
+function isInViewport(card: HTMLElement): boolean {
+  const box = card.getBoundingClientRect();
+  return box.top < window.innerHeight && box.bottom > 0;
+}
+
+function useRevealOnScroll(containerRef: RefObject<HTMLDivElement | null>, revealKey: string): void {
+  // 화면을 그리기 전에 실행해야, 정렬·칩을 바꾼 직후 지금 화면에 있는 카드들이 한순간도 빈칸으로 보이지 않는다
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const hiddenCards = [...container.querySelectorAll<HTMLElement>(".photo-card:not([data-revealed])")];
+    const canObserve = "IntersectionObserver" in window;
+    if (!canObserve) {
+      hiddenCards.forEach((card) => card.setAttribute("data-revealed", ""));
+      return;
+    }
+
+    showCardsImmediately(hiddenCards.filter(isInViewport));
+
+    // 화면 아래 카드는 스크롤해서 들어올 때 차례차례 나타난다
+    const observer = new IntersectionObserver((entries) => {
+      const enteringCards = entries.filter((entry) => entry.isIntersecting).map((entry) => entry.target as HTMLElement);
+      revealCards(enteringCards);
+      enteringCards.forEach((card) => observer.unobserve(card));
+    }, { rootMargin: "0px 0px -40px 0px" });
+
+    hiddenCards.filter((card) => !card.hasAttribute("data-revealed")).forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [containerRef, revealKey]);
+}
+
 type BackendTag = { id: string; name: string };
 
-/** 태그 id를 화면 이름으로 바꾸는 사전 — 불러오지 못해도 id 그대로 보여 주며 탐색은 계속된다 */
-function useTagNames(): TagNames {
+// 사진 수백 장을 함께 불러오는 동안 태그 요청이 뒤로 밀려 몇 초 걸리므로, 한 번 받은 이름은 탭을 닫을 때까지 기억한다
+const TAG_NAMES_CACHE_KEY = "neareast.tagNames.v1";
+
+function readCachedTagNames(): TagNames | null {
+  try {
+    const cached = window.sessionStorage.getItem(TAG_NAMES_CACHE_KEY);
+    return cached ? new Map(JSON.parse(cached) as [string, string][]) : null;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof DOMException) return null;
+    throw error;
+  }
+}
+
+function cacheTagNames(tagNames: TagNames): void {
+  try {
+    window.sessionStorage.setItem(TAG_NAMES_CACHE_KEY, JSON.stringify([...tagNames]));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}
+
+/**
+ * 태그 id를 화면 이름으로 바꾸는 사전.
+ * 이름이 오기 전에는 isReady가 false — 그동안 영어 id(calm, sea…)가 칩에 보이지 않게 한다.
+ */
+function useTagNames(): { tagNames: TagNames; isReady: boolean } {
   const [tagNames, setTagNames] = useState<TagNames>(new Map());
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
+    const cachedTagNames = readCachedTagNames();
+    if (cachedTagNames) {
+      setTagNames(cachedTagNames);
+      setIsReady(true);
+      return;
+    }
+
     let isCancelled = false;
     allItems<BackendTag>("/tags")
       .then((tags) => {
-        if (!isCancelled) setTagNames(new Map(tags.map((tag) => [tag.id, tag.name])));
+        if (isCancelled) return;
+        const loadedTagNames: TagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
+        cacheTagNames(loadedTagNames);
+        setTagNames(loadedTagNames);
+        setIsReady(true);
       })
-      .catch(() => undefined);
+      // 불러오지 못하면 id 그대로라도 칩을 보여 주어 좁혀 보기는 계속 쓸 수 있게 한다
+      .catch(() => {
+        if (!isCancelled) setIsReady(true);
+      });
     return () => {
       isCancelled = true;
     };
   }, []);
 
-  return tagNames;
+  return { tagNames, isReady };
 }
 
 // 순위를 왼쪽부터 한 칸씩 번갈아 담아, 1·2·3위가 첫 줄에 나란히 오게 한다
@@ -119,7 +211,7 @@ export function ExploreView({
     [query, setQuery] = useState(""),
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
-  const tagNames = useTagNames();
+  const { tagNames, isReady: areTagNamesReady } = useTagNames();
   const likedIds = new Set(likes);
   const countLikes = (id: string) => countPhotoLikes(id, [...scenes, ...photos]);
   const filtered = [...scenes, ...photos].filter(
@@ -129,7 +221,10 @@ export function ExploreView({
       (!isTasteOnly || tastes.includes(photo.category)),
   );
   if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
-  const relatedChips = buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]);
+  const relatedChips = areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
+  const galleryRef = useRef<HTMLDivElement>(null);
+  // 정렬·검색·칩이 바뀌어 새 카드가 생기면 그 카드들도 화면에 들어올 때 떠오르게 다시 살핀다
+  useRevealOnScroll(galleryRef, `${sort}|${query}|${selectedLabels.join(",")}|${isTasteOnly}|${filtered.length}`);
   const hasRefinement = selectedLabels.length > 0 || isTasteOnly;
 
   const addLabel = (label: string) => setSelectedLabels((labels) => [...labels, label]);
@@ -165,25 +260,27 @@ export function ExploreView({
             <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
             <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
           </div>
-          <button type="button" className="button-primary" onClick={() => guard(() => setUploadOpen(true))}>
-            <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
-          </button>
         </div>
         <div className={styles.searchBlock}>
-          <label className="search-field">
-            <Search />
-            <input
-              aria-label="장소명 또는 풍경 유형"
-              placeholder="장소명 또는 풍경 유형"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button aria-label="검색어 지우기" onClick={() => setQuery("")}>
-                <X />
-              </button>
-            )}
-          </label>
+          <div className={styles.searchRow}>
+            <label className="search-field">
+              <Search />
+              <input
+                aria-label="장소명 또는 풍경 유형"
+                placeholder="장소명 또는 풍경 유형"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button aria-label="검색어 지우기" onClick={() => setQuery("")}>
+                  <X />
+                </button>
+              )}
+            </label>
+            <button type="button" className="button-primary" onClick={() => guard(() => setUploadOpen(true))}>
+              <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
+            </button>
+          </div>
           <RefineChips
             selectedLabels={selectedLabels}
             relatedChips={relatedChips}
@@ -201,13 +298,15 @@ export function ExploreView({
             {filtered.length.toString().padStart(2, "0")} 장면
           </span>
         </div>
-        {sort === "popular" ? (
-          <RankedGallery photos={filtered} renderCard={renderPhotoCard} />
-        ) : (
-          <div className={styles.masonry}>
-            {filtered.map((photo, index) => renderPhotoCard(photo, index))}
-          </div>
-        )}
+        <div ref={galleryRef}>
+          {sort === "popular" ? (
+            <RankedGallery photos={filtered} renderCard={renderPhotoCard} />
+          ) : (
+            <div className={styles.masonry}>
+              {filtered.map((photo, index) => renderPhotoCard(photo, index))}
+            </div>
+          )}
+        </div>
         {!filtered.length && (
           <div className="gallery-empty">
             <strong>일치하는 장면이 없어요.</strong>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import Image from "next/image"
 import { Bookmark, Compass, MapPin, MessageCircle } from "lucide-react"
 import type { SectionId } from "@/lib/neareast-data"
 import { AccountButton } from "./account-button"
@@ -62,8 +63,8 @@ export function SiteHeader({ active, selectedCount, userNickname, onNavigate, on
     <>
       <header className="site-header">
         <button className="brand-lockup" onClick={() => onNavigate("explore")} aria-label="NEAREAST 홈">
-          <span className="brand-mark" aria-hidden="true">N</span>
-          <span className="brand-word">NEAR<span>EAST</span></span>
+          {/* logo/NEAREAST_logo.png를 어두운 헤더용으로 밝게 바꾸고 여백을 잘라낸 파일 (배경 투명) */}
+          <Image className="brand-logo" src="/brand/neareast-logo-header.png" alt="" width={506} height={72} priority />
         </button>
         <p className="header-note">사진에서 시작하는 동해 여행</p>
         <nav ref={navRef} className="desktop-nav" aria-label="주요 메뉴">
