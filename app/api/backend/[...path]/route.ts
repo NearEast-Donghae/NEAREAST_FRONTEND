@@ -78,7 +78,9 @@ async function proxy(
     }
     if (
       upstream.status === 401 ||
-      (request.method === "DELETE" && path.join("/") === "sessions/current")
+      (request.method === "DELETE" && path.join("/") === "sessions/current") ||
+      // 탈퇴에 성공하면 세션도 함께 사라지므로 쿠키를 남겨 두지 않는다
+      (request.method === "DELETE" && path.join("/") === "users/me" && upstream.ok)
     ) {
       response.cookies.delete(sessionCookie);
     }

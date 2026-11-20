@@ -1,5 +1,5 @@
 import Image from "next/image"
-import { ArrowUpRight, Bookmark, Heart, MapPin, Plus } from "lucide-react"
+import { Bookmark, Heart, Plus } from "lucide-react"
 import type { Photo } from "@/lib/neareast-data"
 
 type PhotoCardProps = {
@@ -20,15 +20,7 @@ export function PhotoCard({ photo, index = 0, saved, selected, liked, likeCount,
     <article className={`photo-card photo-card-${photo.aspect} ${index === 0 ? "photo-card-featured" : ""}`}>
       <button className="photo-card-image" onClick={() => onOpen(photo)} aria-label={`${photo.displayTitle} 사진과 장소 정보 보기`}>
         <Image src={photo.image!} alt={`${photo.displayTitle} — ${photo.location}`} fill sizes="(max-width: 700px) 92vw, (max-width: 1100px) 45vw, 30vw" loading={index === 0 ? "eager" : "lazy"} />
-        <span className="photo-card-shade" aria-hidden="true" />
-        <span className="photo-category">{photo.userScene ? "나의 장면" : photo.category}</span>
         {selected ? <span className="photo-selected"><span />여행에 담김</span> : null}
-        <span className="photo-card-copy">
-          <span className="photo-location"><MapPin aria-hidden="true" />{photo.location}</span>
-          <strong>{photo.displayTitle}</strong>
-          <span className="photo-caption">{photo.description}</span>
-          <span className="photo-open-label">장면 살펴보기 <ArrowUpRight aria-hidden="true" /></span>
-        </span>
       </button>
       <div className="photo-card-actions" aria-label={`${photo.displayTitle} 좋아요·저장`}>
         <button className="photo-like-button" type="button" onClick={onLike} aria-pressed={liked} aria-label={`${photo.displayTitle} 좋아요 ${likeCount}개`}>
