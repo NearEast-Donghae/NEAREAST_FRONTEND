@@ -112,6 +112,8 @@
 
 /* 검색어 아래 칩: 검색·고른 칩에 따라 지금 결과에서 더 좁혀 갈 수 있는 태그·장소가 썸네일과 함께 나온다 */
 .searchBlock { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+/* 검색창과 "나의 장면 올리기"를 한 줄에 — 검색창은 왼쪽, 버튼은 오른쪽 끝 */
+.searchRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .searchBlock :global(.search-field) { width: min(520px, 100%); }
 .refineChips {
   display: flex;
@@ -142,6 +144,53 @@
 .refineChip[aria-pressed="true"] { border-color: var(--near-accent); background: var(--near-accent); color: #171914; font-weight: 600; }
 .refineThumbnail { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
 .refineCount { color: #8f9285; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+/* 카드 등장: 화면에 처음 들어오면 아래에서 살짝 떠오르며 나타난다 (explore-view.tsx의 useRevealOnScroll이 data-revealed를 붙인다).
+   animation-fill-mode를 backwards로 두어, 끝난 뒤에는 마우스를 올렸을 때의 들어 올림(transform)이 막히지 않게 한다 */
+.masonry article:global(.photo-card):not([data-revealed]),
+.rankedColumn article:global(.photo-card):not([data-revealed]) {
+  opacity: 0;
+}
+.masonry article:global(.photo-card)[data-revealed],
+.rankedColumn article:global(.photo-card)[data-revealed] {
+  animation: cardReveal .65s cubic-bezier(.22, 1, .36, 1) var(--reveal-delay, 0ms) backwards;
+}
+/* 처음부터 화면에 있던 카드(정렬·칩을 바꾼 직후 포함)는 움직임 없이 바로 보인다 */
+.masonry article:global(.photo-card)[data-revealed="instant"],
+.rankedColumn article:global(.photo-card)[data-revealed="instant"] {
+  animation: none;
+}
+@keyframes cardReveal {
+  from { opacity: 0; transform: translateY(18px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 마우스를 올리면 카드가 살짝 들리고 그림자가 깔린다 */
+.masonry article:global(.photo-card),
+.rankedColumn article:global(.photo-card) {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+}
+.masonry article:global(.photo-card):hover,
+.rankedColumn article:global(.photo-card):hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px #00000073;
+}
+
+/* 새로 생긴 칩은 살짝 떠오르며 나타난다 */
+.refineChip { animation: chipEnter .3s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes chipEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masonry article:global(.photo-card)[data-revealed],
+  .rankedColumn article:global(.photo-card)[data-revealed],
+  .refineChip { animation: none; }
+  .masonry article:global(.photo-card):hover,
+  .rankedColumn article:global(.photo-card):hover { transform: none; }
+}
+
 /* 좋아요 순: .masonry와 같은 모양을 열(column)별로 직접 쌓아 만든다 */
 .rankedColumns { display: flex; align-items: flex-start; gap: 16px; }
 .rankedColumn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
