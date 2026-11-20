@@ -1,0 +1,43 @@
+/* 채팅 머리글 오른쪽 버튼 묶음과, 그 아래로 펼쳐지는 이전 대화 목록 */
+.actions { display: flex; gap: 8px; margin-left: auto; }
+.actions > button { margin-left: 0; }
+.anchor { position: relative; height: 0; z-index: 2; }
+.panel {
+  position: absolute;
+  top: 8px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100% - 32px));
+  max-height: 360px;
+  padding: 14px;
+  border: 1px solid #ffffff2e;
+  border-radius: 12px;
+  background: #1b1e18;
+  box-shadow: 0 16px 40px #00000080;
+  animation: panelIn .22s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } }
+.heading { margin: 0 4px; color: #9da08f; font-size: 11px; font-weight: 400; letter-spacing: .12em; }
+.empty { margin: 4px; color: #a9ab9d; font-size: 13px; }
+.list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-color: #4d5245 transparent; }
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item:hover { background: #ffffff0f; }
+.item[aria-current="true"] { background: #c4cba21f; }
+.item strong { overflow: hidden; color: #e7e7dd; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: #8d907f; font-size: 11px; }
+@media (max-width: 760px) { .panel { right: 12px; } }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
