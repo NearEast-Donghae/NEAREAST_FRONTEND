@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, History, Plus, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUp, History, Plus } from "lucide-react";
+import MarbleSprite from "@/components/ui/marble-sprite";
 import type { Photo } from "@/lib/neareast-data";
 import type { TripPlan } from "@/lib/neareast-trip";
 import {
@@ -405,7 +406,7 @@ export function NearieChat({
   return (
     <section className={s.chat} aria-label="Neary와 여행 대화">
       <header className={s.chatHeader}>
-        <NearyAvatar size="large" />
+        <NearyProfile />
         <div><h1>Neary</h1><p>취향에서 일정까지, 하나의 대화로</p></div>
         <div className={sessionStyles.actions}>
           {mode === "agent" && (
@@ -470,12 +471,14 @@ function toEntry(message: NearyMessage): Entry {
 }
 type ChatMessage = { id: string; author: "user" | "neary"; text: string; sentAt?: Date; isError?: boolean };
 function formatSentTime(sentAt?: Date) { return sentAt?.toLocaleTimeString("ko-KR", {hour:"numeric",minute:"2-digit"}) ?? ""; }
-function NearyAvatar({ size = "small" }: { size?: "small" | "large" }) {
-  const isLarge = size === "large";
+// 대화창 머리의 Neary 프로필: 커서를 따라 보는 유리 캡슐 캐릭터.
+// WebGL 화면을 하나씩 쓰므로(브라우저당 16개 안팎) 메시지마다가 아니라 머리 한 곳에만 둔다
+const NEARY_PROFILE_BACKGROUND = "#141613";
 
+function NearyProfile() {
   return (
-    <span className={`${s.avatar} ${isLarge ? s.avatarLarge : ""}`} aria-hidden="true">
-      <Sparkles size={isLarge ? 18 : 15} />
+    <span className={s.profileSprite} aria-hidden="true">
+      <MarbleSprite background={NEARY_PROFILE_BACKGROUND} scale={138} follow="page" float={8} />
     </span>
   );
 }
@@ -485,7 +488,6 @@ function MessageBubble({ message, hideTime = false }: { message: ChatMessage; hi
 
   return (
     <div className={`${s.messageRow} ${isUser ? s.userRow : s.nearyRow}`}>
-      {!isUser && <NearyAvatar />}
       <div className={s.messageBody}>
         {!isUser && <span className={s.author}>NEARY</span>}
         <p className={`${s.bubble} ${message.isError ? s.errorBubble : ""}`}>
@@ -522,7 +524,6 @@ function TypingIndicator() {
 
   return (
     <div className={`${s.messageRow} ${s.nearyRow}`}>
-      <span className={s.lookingAround}><NearyAvatar /></span>
       <div className={s.messageBody}>
         <span className={s.author}>NEARY</span>
         {/* 문구가 바뀔 때마다 다시 읽지 않도록, 화면 낭독기에는 한 번만 알린다 */}
