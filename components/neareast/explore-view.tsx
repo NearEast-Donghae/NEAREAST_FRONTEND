@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
+import { PromoCard } from "./promo-card";
+import { activePromotions, mixPromotions, type FeedItem } from "@/lib/promotions";
 import { SceneUpload } from "./scene-upload";
 import type { Photo, PhotoCategory } from "@/lib/neareast-data";
 import { allItems } from "@/lib/neareast-api";
@@ -148,26 +150,25 @@ function useTagNames(): { tagNames: TagNames; isReady: boolean } {
 }
 
 // 순위를 왼쪽부터 한 칸씩 번갈아 담아, 1·2·3위가 첫 줄에 나란히 오게 한다
-function distributeByRank(rankedPhotos: Photo[], columnCount: number): { photo: Photo; rank: number }[][] {
-  const columns: { photo: Photo; rank: number }[][] = Array.from({ length: columnCount }, () => []);
-  rankedPhotos.forEach((photo, rank) => columns[rank % columnCount].push({ photo, rank }));
+function distributeByRank(rankedItems: FeedItem<Photo>[], columnCount: number): FeedItem<Photo>[][] {
+  const columns: FeedItem<Photo>[][] = Array.from({ length: columnCount }, () => []);
+  rankedItems.forEach((item, position) => columns[position % columnCount].push(item));
   return columns;
 }
 
 type RankedGalleryProps = {
-  photos: Photo[];
-  renderCard: (photo: Photo, index: number) => ReactNode;
+  items: FeedItem<Photo>[];
+  columnCount: number;
+  renderItem: (item: FeedItem<Photo>) => ReactNode;
 };
 
 /** 좋아요 순: 전체 순서와 같은 들쭉날쭉한 배치를 유지하면서 순위는 왼쪽 위부터 읽히게 한다 */
-function RankedGallery({ photos: rankedPhotos, renderCard }: RankedGalleryProps) {
-  const columnCount = useGalleryColumnCount();
-
+function RankedGallery({ items, columnCount, renderItem }: RankedGalleryProps) {
   return (
     <div className={styles.rankedColumns}>
-      {distributeByRank(rankedPhotos, columnCount).map((column, columnIndex) => (
+      {distributeByRank(items, columnCount).map((column, columnIndex) => (
         <div key={columnIndex} className={styles.rankedColumn}>
-          {column.map(({ photo, rank }) => renderCard(photo, rank))}
+          {column.map(renderItem)}
         </div>
       ))}
     </div>
@@ -233,6 +234,12 @@ export function ExploreView({
     setSelectedLabels([]);
     setIsTasteOnly(false);
   };
+
+  // 사진 사이에 동해의 행사 홍보를 30장에 하나꼴로 섞는다
+  const columnCount = useGalleryColumnCount();
+  const feed = mixPromotions(filtered, activePromotions(new Date()), columnCount, sort === "popular" ? "rows" : "columns");
+  const renderFeedItem = (item: FeedItem<Photo>) =>
+    item.kind === "promotion" ? <PromoCard key={item.key} promotion={item.promotion} /> : renderPhotoCard(item.photo, item.index);
 
   const renderPhotoCard = (photo: Photo, index: number) => (
     <PhotoCard
@@ -300,10 +307,10 @@ export function ExploreView({
         </div>
         <div ref={galleryRef}>
           {sort === "popular" ? (
-            <RankedGallery photos={filtered} renderCard={renderPhotoCard} />
+            <RankedGallery items={feed} columnCount={columnCount} renderItem={renderFeedItem} />
           ) : (
             <div className={styles.masonry}>
-              {filtered.map((photo, index) => renderPhotoCard(photo, index))}
+              {feed.map(renderFeedItem)}
             </div>
           )}
         </div>
