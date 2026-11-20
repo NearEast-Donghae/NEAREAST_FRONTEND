@@ -399,6 +399,16 @@ export function NeareastApp() {
                     api(`/photos/${photo.id}`, jsonRequest("DELETE")),
                   );
               }}
+              onRenamePersonalPhoto={async (photoId, name) => {
+                // 응답으로 받은 이름을 바로 화면에 반영한다. 전체를 다시 불러오면 저장 직전 값이 돌아올 수 있다.
+                const renamed = await api<ApiPhoto>(`/photos/${photoId}`, jsonRequest("PATCH", { title: name }));
+                setPersonalPhotos((current) =>
+                  current.map((photo) => (photo.id === photoId ? { ...photo, name: renamed.title } : photo)),
+                );
+                setAllPhotos((current) =>
+                  current.map((photo) => (photo.id === photoId ? { ...photo, title: renamed.title, displayTitle: renamed.title } : photo)),
+                );
+              }}
               plans={plans}
               tab={tab}
               onTabChange={setTab}
