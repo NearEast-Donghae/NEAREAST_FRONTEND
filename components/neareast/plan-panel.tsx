@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Bookmark, Check, Navigation, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Check, Navigation, X } from "lucide-react";
+import { eventAt } from "@/lib/promotions";
 import type { Place } from "@/lib/neareast-api";
 import { planChanges, type PlanDayView, type PlanLegView, type PlanStopView, type PlanView } from "@/lib/api/plan-view";
 import { formatDistance, formatDuration } from "./neary-cards";
@@ -192,12 +193,14 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
                 if (row.type === "break") return <li key={row.key} className={s.pause}><time>{row.time}</time><div><strong>{row.label}</strong><small>일정을 비워 뒀어요</small></div></li>;
                 if (row.type === "endpoint") return <li key={row.key} className={s.endpoint}><time>{row.time}</time><div><strong>{row.name}</strong><small>{row.label}</small></div></li>;
                 const { stop } = row;
+                const event = eventAt(stop.placeId, stop.arrivalAt);
                 return (
                   <li key={row.key} className={s.stop}>
                     <time>{clock(stop.arrivalAt)}</time>
                     <div>
                       <strong><span className={s.order} aria-hidden="true">{stop.order}</span>{stop.name}</strong>
                       <small>{stayMinutes(stop)}분 머물기 · {clock(stop.departureAt)}에 출발</small>
+                      {event && <a className={s.event} href={event.href} target="_blank" rel="noopener noreferrer">이날 여기서 {event.title} <ArrowUpRight size={12} aria-hidden="true" /></a>}
                       <span className={s.stopActions}>
                         <button type="button" disabled={!canEdit} onClick={() => onAsk(`${stop.name}에서 ${LONGER_STAY_MINUTES}분 더 머물게 해줘`)}>{LONGER_STAY_MINUTES}분 더</button>
                         <button type="button" disabled={!canEdit} onClick={() => onAsk(`${stop.name} 빼줘`)}>빼기</button>

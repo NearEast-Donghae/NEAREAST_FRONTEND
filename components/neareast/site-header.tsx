@@ -66,7 +66,8 @@ export function SiteHeader({ active, selectedCount, userNickname, onNavigate, on
           {/* logo/NEAREAST_logo.png를 어두운 헤더용으로 밝게 바꾸고 여백을 잘라낸 파일 (배경 투명) */}
           <Image className="brand-logo" src="/brand/neareast-logo-header.png" alt="" width={506} height={72} priority />
         </button>
-        <p className="header-note">사진에서 시작하는 동해 여행</p>
+        {/* 로고와 메뉴 사이를 벌리는 빈 칸. 머리글 격자의 가운데 열을 차지한다 */}
+        <span aria-hidden="true" />
         <nav ref={navRef} className="desktop-nav" aria-label="주요 메뉴">
           {navigation.map(({ id, label }) => (
             <button key={id} className={`nav-link ${active === id ? "is-active" : ""}`} onClick={() => onNavigate(id)} aria-current={active === id ? "page" : undefined}>

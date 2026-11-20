@@ -87,6 +87,8 @@
 .timeline small { display: block; margin-top: 2px; color: #a9ab9d; font-size: 12px; }
 .stop, .endpoint, .pause { padding: 8px 0; }
 .order { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #dfe5b8; color: #171914; font-size: 11px; font-weight: 700; }
+.event { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 9px; border: 1px solid #d2b99166; border-radius: 11px; background: #d2b9911a; color: #e6cfa6; font-size: 12px; text-decoration: none; }
+.event:hover { background: #d2b99133; }
 .endpoint strong { color: #cfd1c3; font-weight: 500; }
 .pause div { padding: 8px 12px; border: 1px dashed #ffffff33; border-radius: 10px; }
 .pause strong { color: #d2b991; font-weight: 500; }
