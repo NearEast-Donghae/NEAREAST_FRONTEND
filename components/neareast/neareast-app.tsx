@@ -48,8 +48,9 @@ export function NeareastApp() {
   const [catalogPlaces, setCatalogPlaces] = useState<Place[]>([]);
   const [allPhotos, setAllPhotos] = useState<Photo[]>([]),
     [personalPhotos, setPersonalPhotos] = useState<PersonalPhoto[]>([]);
-  const [likes, setLikes] = useState<string[]>([]),
-    [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  // 서버가 준 저장 수에는 이때까지의 내 저장이 들어 있다. 그 뒤에 누른 것만 화면에서 더하고 뺀다.
+  const [savedAtLoad, setSavedAtLoad] = useState<string[]>([]);
   const [trip, setTrip] = useState<TripPlan>(newTrip),
     [plans, setPlans] = useState<TripPlan[]>([]);
   const [loading, setLoading] = useState(true),
@@ -104,8 +105,8 @@ export function NeareastApp() {
     ];
     setPhotos(publicPhotos.map((photo) => mapPhoto(photo, places)));
     setAllPhotos(combined.map((photo) => mapPhoto(photo, places)));
-    setLikes(combined.filter((photo) => photo.liked).map((photo) => photo.id));
     setSaved(savedPhotos.map((photo) => photo.id));
+    setSavedAtLoad(savedPhotos.map((photo) => photo.id));
     setPersonalPhotos(
       owned
         .filter((photo) => photo.publicationStatus !== "hidden")
@@ -131,7 +132,7 @@ export function NeareastApp() {
       setAccountOpen(true);
       setUser(null);
       setSaved([]);
-      setLikes([]);
+      setSavedAtLoad([]);
       setPersonalPhotos([]);
       setPlans([]);
       resetTrip();
@@ -182,26 +183,28 @@ export function NeareastApp() {
       pending.current.delete(key);
     }
   }
-  const like = (id: string) =>
-    guard(
-      () =>
-        void mutate(`like:${id}`, () =>
-          api(
-            `/photos/${id}/likes/me`,
-            jsonRequest(likes.includes(id) ? "DELETE" : "PUT"),
-          ),
-        ),
-    );
   const save = (photo: Photo) =>
-    guard(
-      () =>
-        void mutate(`save:${photo.id}`, () =>
-          api(
-            `/users/me/saved-photos/${photo.id}`,
-            jsonRequest(saved.includes(photo.id) ? "DELETE" : "PUT"),
-          ),
-        ),
-    );
+    guard(() => {
+      const key = `save:${photo.id}`;
+      if (pending.current.has(key)) return;
+      const wasSaved = saved.includes(photo.id);
+      const without = (ids: string[]) => ids.filter((id) => id !== photo.id);
+      // 누르자마자 반영한다. 서버가 거절하면 되돌리고 이유를 알린다.
+      setSaved((ids) => (wasSaved ? without(ids) : [...ids, photo.id]));
+      void mutate(key, async () => {
+        try {
+          await api(`/users/me/saved-photos/${photo.id}`, jsonRequest(wasSaved ? "DELETE" : "PUT"));
+        } catch (error) {
+          setSaved((ids) => (wasSaved ? [...without(ids), photo.id] : without(ids)));
+          throw error;
+        }
+      });
+    });
+  /** 화면에 보여 줄 저장 수. 서버가 저장 수를 주지 않으면 숫자를 보여 주지 않는다. */
+  const countSaves = (photo: Photo) =>
+    photo.apiSaveCount == null
+      ? undefined
+      : Math.max(0, photo.apiSaveCount + Number(saved.includes(photo.id)) - Number(savedAtLoad.includes(photo.id)));
   const add = (photo: Photo) =>
     guard(() => {
       setError("");
@@ -278,7 +281,6 @@ export function NeareastApp() {
   }
   const selected = trip.photoIds;
   const similarToDetail = useSimilarPhotos(detail ? [detail.id] : NO_PHOTO_IDS, catalogPlaces, 6);
-  const similarToTrip = useSimilarPhotos(trip.photoIds, catalogPlaces, 12);
   return (
     <>
       {landing ? (
@@ -325,8 +327,7 @@ export function NeareastApp() {
             <ExploreView
               photos={photos}
               scenes={[]}
-              likes={likes}
-              onLike={like}
+              countSaves={countSaves}
               guard={guard}
               onPost={uploadScene}
               savedIds={saved}
@@ -336,16 +337,13 @@ export function NeareastApp() {
               onToggleSave={save}
               onToggleTrip={add}
               onCredits={() => setCredits(true)}
-              similarToTrip={similarToTrip}
             />
           )}
           {section === "map" && (
             <MapView
               places={catalogPlaces}
               photos={photos}
-              likes={likes}
               saved={saved}
-              onLike={like}
               onSave={save}
               rail={tastes.length === 1 && tastes.includes("철도")}
               selectedIds={selected}
@@ -380,6 +378,7 @@ export function NeareastApp() {
               }
               saved={!!trip.id && plans.some((plan) => plan.id === trip.id)}
               photos={allPhotos}
+              places={catalogPlaces}
               userId={user.id}
               onOpenSaved={() => { setTab("trips"); nav("saved"); }}
               onOpenPhoto={setDetail}
@@ -450,9 +449,9 @@ export function NeareastApp() {
           <PhotoDetailDialog
             photo={detail}
             actionError={error}
-            liked={!!detail && likes.includes(detail.id)}
-            onLike={(photo) => like(photo.id)}
             saved={!!detail && saved.includes(detail.id)}
+            saveCount={detail ? countSaves(detail) : undefined}
+            savedIds={saved}
             selected={!!detail && selected.includes(detail.id)}
             onClose={() => setDetail(null)}
             onSave={save}

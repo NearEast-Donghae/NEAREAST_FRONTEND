@@ -10,6 +10,7 @@ import {
   mapPlan,
   type ApiPlan,
   type Job,
+  type Place,
   type Proposal,
 } from "@/lib/neareast-api";
 import {
@@ -33,11 +34,11 @@ import {
 } from "@/lib/api/neary-api";
 import { readStored, removeStored, writeStored } from "@/lib/browser-storage";
 import s from "./nearie.module.css";
-import { ItineraryPopup } from "./itinerary-popup";
+import { PlanPanel, type PlanKind } from "./plan-panel";
 import { NearyCards, type ProposalState } from "./neary-cards";
 import { NearySessions } from "./neary-sessions";
 import sessionStyles from "./neary-sessions.module.css";
-import { toItinerary } from "@/lib/api/itinerary-api";
+import { toPlanView } from "@/lib/api/plan-view";
 
 type Turn = { user: string; answer: string; userSentAt?: string; answeredAt?: string };
 type Entry = { id: string; author: "user" | "neary"; text: string; sentAt?: string; cards?: NearyCard[] };
@@ -53,6 +54,9 @@ type IsCurrent = () => boolean;
 const PROPOSAL_VALID_MS = 30 * 60 * 1000;
 const PLAN_POLL_INTERVAL_MS = 2000;
 const PLAN_POLL_ATTEMPTS = 180;
+const TRIP_NOTICE_MS = 2600;
+// 이보다 좁으면 일정이 대화 옆이 아니라 대화 위를 덮는다. nearie.module.css의 기준과 같다.
+const SIDE_BY_SIDE_QUERY = "(min-width: 961px)";
 const missingLabels: Record<string, string> = {
   startsAt: "출발 날짜와 시간",
   endsAt: "종료 날짜와 시간",
@@ -104,6 +108,7 @@ export function NearieChat({
   onSave,
   saved,
   photos,
+  places,
   userId,
   onOpenSaved,
   onOpenPhoto,
@@ -118,6 +123,7 @@ export function NearieChat({
   onSave: () => void;
   saved: boolean;
   photos: Photo[];
+  places: Place[];
   userId: string;
   onOpenPhoto: (photo: Photo) => void;
   onToggleTrip: (photo: Photo) => void;
@@ -137,7 +143,10 @@ export function NearieChat({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
-  const [isItineraryOpen, setIsItineraryOpen] = useState(false);
+  // 보관함에서 일정을 열고 들어왔으면 그 일정부터 보여 준다.
+  const [isPlanOpen, setIsPlanOpen] = useState(!!trip.id),
+    [planError, setPlanError] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
   const [activeRequest, setActiveRequest] = useState("");
   const [isSessionsOpen, setIsSessionsOpen] = useState(false),
     [conversations, setConversations] = useState<NearyConversation[] | null>(null),
@@ -146,6 +155,8 @@ export function NearieChat({
   const [isLoading, setIsLoading] = useState(true),
     [hasLoadFailed, setHasLoadFailed] = useState(false);
   const [proposalStates, setProposalStates] = useState<Record<string, ProposalState>>({});
+  // 담거나 뺐을 때 Neary가 잠깐 알려 준다. 버튼 색만 바뀌면 무슨 일이 일어났는지 알기 어렵다.
+  const [tripNotice, setTripNotice] = useState<{ id: number; text: string } | null>(null);
   const transcript = useRef<HTMLDivElement>(null),
     alive = useRef(true);
   const requestStartedAt = useRef<string | undefined>(undefined);
@@ -157,6 +168,8 @@ export function NearieChat({
     wasDelivered = useRef(false);
   // 답을 기다리는 동안에도 사진을 담거나 뺄 수 있다. 보낼 때의 값이 아니라 지금 값을 봐야 한다.
   const latestTrip = useRef(trip);
+  const noticedCount = useRef(trip.photoIds.length),
+    isQuietTripChange = useRef(false);
   const historyKey = `neareast-history:${userId}`,
     jobKey = `neareast-job:${userId}`,
     conversationKey = `neareast-conversation:${userId}`,
@@ -167,6 +180,19 @@ export function NearieChat({
   useEffect(() => {
     latestTrip.current = trip;
   });
+  useEffect(() => {
+    const count = trip.photoIds.length,
+      previous = noticedCount.current,
+      isQuiet = isQuietTripChange.current;
+    noticedCount.current = count;
+    isQuietTripChange.current = false;
+    // 대화를 열면서 되살린 사진이나 새 대화로 비운 것은 사용자가 방금 담고 뺀 일이 아니다.
+    if (count === previous || isQuiet || trip.id) return;
+    const text = count > previous ? `여행에 담았어요. 지금 ${count}장이에요.` : count === 0 ? "담은 사진을 모두 뺐어요." : `여행에서 뺐어요. 지금 ${count}장이에요.`;
+    setTripNotice({ id: Date.now(), text });
+    const timer = window.setTimeout(() => setTripNotice(null), TRIP_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [trip.photoIds.length, trip.id]);
   useEffect(() => {
     alive.current = true;
     // 이 대화에서 방금 확정한 일정이거나 화면이 이미 맞는 대화를 보여 주고 있으면 다시 불러오지 않는다.
@@ -279,7 +305,9 @@ export function NearieChat({
     setSuggestions([]);
     setPending(null);
     setProposalStates({});
-    setIsItineraryOpen(false);
+    setPlanError("");
+    // 저장된 일정을 열고 들어온 대화면 그 일정을 계속 보여 준다. 다른 대화로 옮기면 접는다.
+    setIsPlanOpen(basket === "keep" && !!latestTrip.current.id);
     setError("");
     if (basket === "adopt") adoptBasket(state.tripPhotoIds);
     const record = readTurnRecord();
@@ -306,7 +334,10 @@ export function NearieChat({
     // 그 사이 지워졌거나 이 화면이 모르는 사진은 담은 것으로 세지 않는다.
     const knownIds = new Set(photos.map((photo) => photo.id));
     const photoIds = (storedIds ?? []).filter((photoId) => knownIds.has(photoId));
-    if (current.id || photoIds.join() !== current.photoIds.join()) apply({ ...newTrip(), photoIds });
+    if (current.id || photoIds.join() !== current.photoIds.join()) {
+      isQuietTripChange.current = true;
+      apply({ ...newTrip(), photoIds });
+    }
   }
   /** Neary가 답하면서 담거나 뺀 것을 화면의 담은 목록에 반영한다. */
   function syncBasket(answeredIds: string[], sentPhotoIds: string[] | null) {
@@ -414,7 +445,9 @@ export function NearieChat({
           setPending({ id: job.id, result: job.result });
           setAccepted(false);
           markProposal(jobId, "ready");
-          if (hasWaited) setIsItineraryOpen(true);
+          setPlanError("");
+          // 대화 옆에 나란히 놓일 때는 바로 보여 준다. 대화를 덮는 좁은 화면에서는 기다리던 일정일 때만 연다.
+          if (hasWaited || window.matchMedia(SIDE_BY_SIDE_QUERY).matches) setIsPlanOpen(true);
           report(job.result.explanation ?? job.result.title ?? "실제 이동 경로를 확인한 출사 제안이에요.", hasWaited);
         }
         return;
@@ -583,7 +616,7 @@ export function NearieChat({
     if (!pending || !accepted || busy) return;
     const proposalId = pending.id;
     setBusy(true);
-    setError("");
+    setPlanError("");
     try {
       const plan = await api<ApiPlan>(
         `/plan-proposals/${proposalId}/confirmations`,
@@ -601,8 +634,8 @@ export function NearieChat({
       if (error instanceof ApiError && error.status === 409) {
         // 만든 지 30분이 지난 제안은 서버가 확정해 주지 않는다.
         markProposal(proposalId, "stale");
-        setError("제안한 지 시간이 지나 확정할 수 없어요. 창을 닫고 \"일정 다시 짜줘\"라고 말하면 새로 만들어 드려요.");
-      } else setError(failureText(error));
+        setPlanError("제안한 지 시간이 지나 확정할 수 없어요. 대화에 \"일정 다시 짜줘\"라고 말하면 새로 만들어 드려요.");
+      } else setPlanError(failureText(error));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -630,7 +663,30 @@ export function NearieChat({
         { id: `user-${index}`, author: "user" as const, text: turn.user, sentAt: turn.userSentAt },
         { id: `neary-${index}`, author: "neary" as const, text: turn.answer, sentAt: turn.answeredAt },
       ]);
-  const itinerary = toItinerary(pending?.result, trip.serverPlan, photos);
+  const placeName = (placeId: string) =>
+    places.find((place) => place.id === placeId)?.name ?? photos.find((photo) => photo.placeId === placeId)?.location;
+  const confirmedView = toPlanView(undefined, trip.serverPlan, placeName);
+  const proposedView = pending ? toPlanView(pending.result, undefined, placeName) : null;
+  const planView = proposedView ?? confirmedView;
+  // 확정해 둔 일정이 열려 있는 채로 받은 제안은 그 일정의 수정안이다.
+  const planKind: PlanKind = !proposedView ? "confirmed" : trip.id ? "revision" : "proposal";
+  const isRevising = !!trip.id && !pending && (busy || Object.values(proposalStates).includes("making"));
+  function keepConfirmedPlan() {
+    setPending(null);
+    setProposalStates({});
+    setPlanError("");
+    nearySays("원래 일정을 그대로 둘게요. 다르게 고치고 싶으면 말해 주세요.");
+  }
+  /** 일정 화면에서 고른 요청을 입력창에 채워, 사용자가 이어 쓰게 한다. */
+  function draftRequest(draft: string) {
+    setText(draft);
+    // 좁은 화면에서는 일정이 대화를 덮고 있다. 접어야 입력창이 보인다.
+    if (!window.matchMedia(SIDE_BY_SIDE_QUERY).matches) setIsPlanOpen(false);
+    window.setTimeout(() => {
+      composer.current?.focus();
+      composer.current?.setSelectionRange(draft.length, draft.length);
+    }, 0);
+  }
   /** 화면을 아무 대화도 열지 않은 상태로 돌린다. 다음에 보내는 말이 새 대화를 만든다. */
   function resetConversation() {
     conversationId.current = null;
@@ -643,7 +699,8 @@ export function NearieChat({
     setProposalStates({});
     setError("");
     setHasLoadFailed(false);
-    setIsItineraryOpen(false);
+    setIsPlanOpen(false);
+    setPlanError("");
     setIsSessionsOpen(false);
   }
   function startNewConversation() {
@@ -651,9 +708,11 @@ export function NearieChat({
     resetConversation();
     setHistory([]);
     removeStored("session", historyKey);
+    isQuietTripChange.current = true;
     apply(newTrip());
   }
   return (
+    <>
     <section className={s.chat} aria-label="Neary와 여행 대화">
       <header className={s.chatHeader}>
         <NearyAvatar size="large" />
@@ -689,15 +748,20 @@ export function NearieChat({
         {busy && activeRequest && <MessageBubble message={{id:"active",author:"user",text:activeRequest}} hideTime />}
         {busy && <TypingIndicator />}
         {error && <div role="alert" className={s.inlineCard}><p>{error}</p></div>}
-        {itinerary && !isItineraryOpen && !busy && <button type="button" className={s.reopenButton} onClick={() => setIsItineraryOpen(true)}>
-          {pending ? "제안된 일정 확인하기" : "저장된 일정 다시 보기"} <ArrowRight size={14} aria-hidden="true" />
+        {planView && !isPlanOpen && <button type="button" className={s.reopenButton} onClick={() => setIsPlanOpen(true)}>
+          {planKind === "confirmed" ? "확정한 일정 보기" : planKind === "revision" ? "수정안 보기" : "제안된 일정 보기"} <ArrowRight size={14} aria-hidden="true" />
         </button>}
         {!busy && !isLoading && mode !== "checking" && <div className={s.quickReplies} aria-label="추천 질문">
           {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => void send(prompt)}>{prompt} <ArrowRight size={14} aria-hidden="true" /></button>)}
         </div>}
       </div>
+      {tripNotice && (
+        <div className={s.tripNoticeAnchor}>
+          <div key={tripNotice.id} className={s.tripNotice} role="status"><NearyAvatar /> {tripNotice.text}</div>
+        </div>
+      )}
       <form className={s.composer} onSubmit={(event) => {event.preventDefault(); void send(text);}}>
-        <textarea aria-label="Neary에게 여행 요청" placeholder="어떤 장면을 보고 싶은지, 편하게 이야기해 주세요."
+        <textarea ref={composer} aria-label="Neary에게 여행 요청" placeholder="어떤 장면을 보고 싶은지, 편하게 이야기해 주세요."
           value={text} maxLength={1000} rows={2} onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -708,12 +772,17 @@ export function NearieChat({
           <button type="submit" disabled={!text.trim() || busy || isLoading} aria-label="메시지 보내기"><ArrowUp size={18} aria-hidden="true" /></button>
         </div>
       </form>
-      {itinerary && isItineraryOpen && <ItineraryPopup itinerary={itinerary} photos={photos}
-        onClose={() => setIsItineraryOpen(false)} onOpenSaved={onOpenSaved}
-        isSaved={!pending && saved} notice={pending?.result.notice} assumptions={pending?.result.assumptions}
-        accepted={accepted} onAcceptedChange={setAccepted} busy={busy} error={error}
-        onConfirm={pending ? () => void confirm() : undefined} />}
     </section>
+    {planView && isPlanOpen && (
+      <div className={s.planSlot}>
+        <PlanPanel kind={planKind} view={planView} confirmedView={confirmedView} places={places}
+          accepted={accepted} onAcceptedChange={setAccepted} onConfirm={() => void confirm()} onKeepConfirmed={keepConfirmedPlan}
+          isRevising={isRevising} busy={busy} error={planError}
+          onClose={() => setIsPlanOpen(false)} onOpenSaved={onOpenSaved}
+          onAsk={(request) => void send(request)} onDraft={draftRequest} />
+      </div>
+    )}
+    </>
   );
 }
 function toEntry(message: NearyMessage): Entry {

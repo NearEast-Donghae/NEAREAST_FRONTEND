@@ -7,8 +7,6 @@ import { activePromotions, mixPromotions, type FeedItem } from "@/lib/promotions
 import { SceneUpload } from "./scene-upload";
 import type { Photo, PhotoCategory } from "@/lib/neareast-data";
 import { allItems } from "@/lib/neareast-api";
-import { SimilarPhotos } from "./similar-photos";
-import { countPhotoLikes } from "@/lib/photo-likes";
 import { buildRelatedChips, hasAllLabels, matchesSearch, type RefineChip, type TagNames } from "@/lib/photo-chips";
 import styles from "./journal.module.css";
 
@@ -178,8 +176,8 @@ function RankedGallery({ items, columnCount, renderItem }: RankedGalleryProps) {
 type Props = {
   photos: Photo[];
   scenes: Photo[];
-  likes: string[];
-  onLike: (id: string) => void;
+  /** 화면에 보여 줄 저장 수. 방금 누른 저장도 반영돼 있다. */
+  countSaves: (photo: Photo) => number | undefined;
   guard: (fn: () => void) => void;
   onPost: (scene: Omit<Photo, "image">, file: File) => Promise<void>;
   savedIds: string[];
@@ -188,14 +186,12 @@ type Props = {
   onOpenPhoto: (p: Photo) => void;
   onToggleSave: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
-  similarToTrip: Photo[];
   onCredits: () => void;
 };
 export function ExploreView({
   photos,
   scenes,
-  likes,
-  onLike,
+  countSaves,
   guard,
   onPost,
   savedIds,
@@ -205,7 +201,6 @@ export function ExploreView({
   onToggleSave,
   onToggleTrip,
   onCredits,
-  similarToTrip,
 }: Props) {
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]),
     [isTasteOnly, setIsTasteOnly] = useState(false),
@@ -213,15 +208,14 @@ export function ExploreView({
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
   const { tagNames, isReady: areTagNamesReady } = useTagNames();
-  const likedIds = new Set(likes);
-  const countLikes = (id: string) => countPhotoLikes(id, [...scenes, ...photos]);
   const filtered = [...scenes, ...photos].filter(
     (photo) =>
       matchesSearch(photo, query, tagNames) &&
       hasAllLabels(photo, selectedLabels, tagNames) &&
       (!isTasteOnly || tastes.includes(photo.category)),
   );
-  if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+  // 순서는 서버가 준 저장 수로만 정한다. 방금 누른 저장 때문에 보던 사진이 자리를 옮기지 않게 한다.
+  if (sort === "popular") filtered.sort((a, b) => (b.apiSaveCount ?? 0) - (a.apiSaveCount ?? 0));
   const relatedChips = areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
   const galleryRef = useRef<HTMLDivElement>(null);
   // 정렬·검색·칩이 바뀌어 새 카드가 생기면 그 카드들도 화면에 들어올 때 떠오르게 다시 살핀다
@@ -247,9 +241,7 @@ export function ExploreView({
       photo={photo}
       index={index}
       selected={selectedIds.includes(photo.id)}
-      liked={likedIds.has(photo.id)}
-      likeCount={countLikes(photo.id)}
-      onLike={() => onLike(photo.id)}
+      saveCount={countSaves(photo)}
       saved={savedIds.includes(photo.id)}
       onOpen={onOpenPhoto}
       onSave={onToggleSave}
@@ -260,12 +252,11 @@ export function ExploreView({
   return (
     <main className="page-shell">
       <h1 className="sr-only">동해 사진 탐색</h1>
-      <SimilarPhotos title="담은 장면과 닮은 사진" photos={similarToTrip} layout="row" onOpen={onOpenPhoto} />
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">
             <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
-            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
+            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>저장 많은 순</button>
           </div>
         </div>
         <div className={styles.searchBlock}>

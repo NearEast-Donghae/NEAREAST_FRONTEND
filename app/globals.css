@@ -304,14 +304,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .photo-selected { position: absolute; top: 17px; right: 17px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c9ceb7aa; padding: 5px 9px; color: #e4e8d3; background: #171a138c; font-size: 9px; }
 .photo-selected span { width: 5px; height: 5px; border-radius: 50%; background: var(--near-accent); }
-.photo-like-button { display: inline-flex; min-height: 36px; min-width: 44px; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 1px solid #f0eee75c; border-radius: 20px; background: #171a15e8; color: #f4f2e8; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin-bottom: 80px; }
-.photo-like-button svg { width: 15px; height: 15px; }
-.photo-like-button[aria-pressed="true"] { color: #ffc4bd; }
-.photo-like-button[aria-pressed="true"] svg { fill: currentColor; }
-.photo-card:has(.photo-like-button) .photo-selected { top: 14px; left: 14px; right: auto; }
+.photo-save-button { display: inline-flex; min-height: 36px; min-width: 44px; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 1px solid #f0eee75c; border-radius: 20px; background: #171a15e8; color: #f4f2e8; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin-bottom: 80px; }
+.photo-save-button svg { width: 15px; height: 15px; }
+.photo-save-button[aria-pressed="true"] { color: #e3e6c6; border-color: #c4cba299; background: #5f664ae8; }
+.photo-save-button[aria-pressed="true"] svg { fill: currentColor; }
+.photo-card:has(.photo-save-button) .photo-selected { top: 14px; left: 14px; right: auto; }
 @media (max-width: 700px) {
-  .photo-card .photo-like-button { min-height: 32px; }
-  .photo-card:has(.photo-like-button) .photo-selected { top: 8px; left: 8px; right: auto; }
+  .photo-card .photo-save-button { min-height: 32px; }
+  .photo-card:has(.photo-save-button) .photo-selected { top: 8px; left: 8px; right: auto; }
 }
 /* 오른쪽 위: 좋아요 · 저장을 한 줄로 */
 .photo-card-actions { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }

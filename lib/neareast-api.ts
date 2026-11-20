@@ -45,11 +45,14 @@ export type ApiPhoto = {
   liked: boolean;
   saved: boolean;
   likeCount: number;
+  saveCount?: number;
   source: { title: string; url: string | null; provider: string } | null;
 };
 export type PlanStop = {
   placeId: string;
   photoId?: string | null;
+  /** 제안 단계에서 그 장소를 대표하는 사진. 확정하면 photoId가 된다. */
+  representativePhotoId?: string | null;
   name?: string;
   arrivalAt: string;
   departureAt: string;
@@ -64,7 +67,28 @@ export type Proposal = {
   notice?: string;
   conditions?: Record<string, unknown>;
   totalTravelSeconds?: number;
-  days?: { feasible: boolean; stops?: PlanStop[]; reasons?: string[]; legs?: {originId:string;destinationId:string;mode:"walk"|"train"|"car"|"transit"|"public_transit"|"unknown";durationSeconds?:number;distanceMeters?:number}[] }[];
+  /** 확정해 둔 일정을 고친 제안이면 그 일정. */
+  basePlanId?: string | null;
+  days?: {
+    feasible: boolean;
+    date?: string;
+    stops?: PlanStop[];
+    reasons?: string[];
+    /** 식사 시간처럼 일정을 비워 둔 구간. */
+    breaks?: { label: string; startsAt: string; endsAt: string }[];
+    legs?: PlanLeg[];
+  }[];
+};
+export type PlanLeg = {
+  originId: string;
+  destinationId: string;
+  mode: "walk" | "train" | "car" | "transit" | "public_transit" | "unknown";
+  durationSeconds?: number;
+  distanceMeters?: number;
+  departureAt?: string;
+  arrivalAt?: string;
+  /** 경로 API가 준 길. 좌표는 [경도, 위도] 순서다. */
+  geometry?: { type: string; coordinates: number[][] } | null;
 };
 export type Job = {
   id: string;
@@ -86,6 +110,7 @@ export type ApiPlan = {
   conditions: Record<string, unknown>;
   stops?: PlanStop[];
   aiProposal?: Proposal | null;
+  explanation?: string | null;
 };
 
 export class ApiError extends Error {
@@ -203,7 +228,7 @@ export function mapPhoto(photo: ApiPhoto, places: Place[]): Photo {
     attribution: photo.attribution ?? "",
     placeId: place?.id,
     routeCoordinatesAvailable: place?.latitude != null && place?.longitude != null,
-    apiLikeCount: photo.likeCount,
+    apiSaveCount: photo.saveCount,
     publicationStatus: photo.publicationStatus,
     ...(photo.ownerId
       ? {

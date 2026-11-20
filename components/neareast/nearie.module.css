@@ -2,13 +2,34 @@
 .layout {
   display: flex;
   justify-content: center;
+  gap: 16px;
   padding-block: clamp(16px, 3vh, 32px);
 }
+/* 일정이 열리면 대화가 왼쪽으로 좁아지며 비켜서고, 그 자리에 일정이 오른쪽에서 들어온다 */
+.layout:has(.planSlot) .chat { width: min(500px, 40%); }
+.planSlot {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 820px;
+  height: min(860px, calc(100svh - 130px));
+  min-height: 480px;
+  animation: planSlotIn .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes planSlotIn { from { opacity: 0; transform: translateX(36px); } }
+@media (max-width: 960px) {
+  /* 나란히 둘 자리가 없으면 일정이 화면 전체를 덮는다. 접으면 대화로 돌아온다. */
+  .layout:has(.planSlot) .chat { width: min(860px, 100%); }
+  .planSlot { position: fixed; inset: 0; z-index: 60; max-width: none; height: auto; min-height: 0; animation-name: planSheetIn; }
+}
+@keyframes planSheetIn { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .chat { transition: none; } .planSlot { animation: none; } }
 
 .chat {
   display: flex;
   flex-direction: column;
+  flex: none;
   width: min(860px, 100%);
+  transition: width .5s cubic-bezier(.22, 1, .36, 1);
   height: min(860px, calc(100svh - 130px));
   min-height: 480px;
   border: 1px solid var(--near-line);
@@ -25,6 +46,9 @@
   padding: 20px 24px;
   border-bottom: 1px solid var(--near-line);
 }
+/* 대화가 좁아지면 머리글의 부제와 버튼 이름을 접는다. 화면 폭이 아니라 머리글 자신의 폭을 본다. */
+.chatHeader { container-type: inline-size; }
+@container (max-width: 480px) { .chatHeader p { display: none; } }
 .chatHeader h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
 .chatHeader p { margin: 2px 0 0; color: #9da08f; font-size: 12px; }
 .newChatButton {
@@ -158,3 +182,30 @@
 .messageRow, .quickReplies, .reopenButton, .inlineCard { animation: messageEnter .35s cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes messageEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .messageRow, .quickReplies, .reopenButton, .inlineCard { animation: none; } }
+
+/* 담거나 뺐을 때 입력창 위로 잠깐 떠오르는 Neary의 한마디 */
+.tripNoticeAnchor { position: relative; height: 0; z-index: 2; }
+.tripNotice {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 6px;
+  border: 1px solid #c4cba266;
+  border-radius: 24px;
+  background: #23261ff5;
+  color: #e7e7dd;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px #00000066;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: tripNoticeIn .35s cubic-bezier(.22, 1, .36, 1), tripNoticeOut .3s 2.2s forwards;
+}
+.tripNotice .avatar { animation: nearyNod .7s ease-in-out; }
+@keyframes tripNoticeIn { from { opacity: 0; transform: translate(-50%, 10px); } }
+@keyframes tripNoticeOut { to { opacity: 0; transform: translate(-50%, 6px); } }
+@keyframes nearyNod { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) rotate(-8deg); } 60% { transform: translateY(1px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .tripNotice, .tripNotice .avatar { animation: none; } }

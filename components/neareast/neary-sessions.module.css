@@ -18,7 +18,7 @@
 }
 .labeled:hover:not(:disabled) { background: #ffffff12; }
 .labeled:disabled { opacity: .4; cursor: default; }
-@media (max-width: 560px) {
+@container (max-width: 480px) {
   .labeled { width: 40px; padding: 0; justify-content: center; border-radius: 50%; }
   .labeled span { display: none; }
 }

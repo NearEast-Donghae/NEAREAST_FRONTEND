@@ -12,14 +12,15 @@ const TRAVEL_LABELS: Record<RouteLegCard["mode"], string> = { walk: "도보", ca
 
 /** 일정 제안이 지금 어떤 상태인지. 값이 없으면 지나간 제안이다. */
 export type ProposalState = "making" | "ready" | "confirmed" | "stale" | "failed";
-const PROPOSAL_TEXT: Record<ProposalState, string> = {
-  making: "일정을 만들고 있어요. 완성되면 바로 보여 드릴게요.",
-  ready: "일정 제안이 준비됐어요. 아래 버튼으로 확인해 주세요.",
-  confirmed: "확정해서 보관함에 저장한 일정이에요.",
-  stale: "만든 지 오래돼 확정할 수 없는 제안이에요. 다시 짜 달라고 말해 주세요.",
-  failed: "일정을 만들지 못했어요.",
+// 앞은 새 일정 제안, 뒤는 확정해 둔 일정의 수정안일 때의 문장이다.
+const PROPOSAL_TEXT: Record<ProposalState, [string, string]> = {
+  making: ["일정을 만들고 있어요. 완성되면 바로 보여 드릴게요.", "수정안을 만들고 있어요. 완성되면 바로 보여 드릴게요."],
+  ready: ["일정 제안이 준비됐어요.", "수정안이 준비됐어요."],
+  confirmed: ["확정해서 보관함에 저장한 일정이에요.", "이 수정안으로 일정을 바꿨어요."],
+  stale: ["만든 지 오래돼 확정할 수 없는 제안이에요. 다시 짜 달라고 말해 주세요.", "만든 지 오래돼 받아들일 수 없는 수정안이에요. 다시 요청해 주세요."],
+  failed: ["일정을 만들지 못했어요.", "수정안을 만들지 못했어요."],
 };
-const PAST_PROPOSAL_TEXT = "이때 일정 제안을 만들었어요.";
+const PAST_PROPOSAL_TEXT: [string, string] = ["이때 일정 제안을 만들었어요.", "이때 수정안을 만들었어요."];
 
 type NearyCardsProps = {
   cards: NearyCard[];
@@ -101,13 +102,27 @@ export function NearyCards({ cards, photos, tripPhotoIds, disabled, proposalStat
           const state = proposalStates[card.jobId];
           return (
             <section key={key} className={s.card} aria-label="일정 제안">
-              <p className={s.meta}>{state ? PROPOSAL_TEXT[state] : PAST_PROPOSAL_TEXT}</p>
+              <p className={s.meta}>{(state ? PROPOSAL_TEXT[state] : PAST_PROPOSAL_TEXT)[card.basePlanId ? 1 : 0]}</p>
             </section>
           );
         }
         return null;
       })}
     </>
+  );
+}
+
+/**
+ * 여행에 담는 버튼. 사진 저장(보관함)과 헷갈리지 않게 무엇을 하는 버튼인지 글자로 적는다.
+ * 담긴 뒤에는 한 번 더 누르면 빠진다.
+ */
+function TripButton({ name, isInTrip, isInline = false, onToggle }: { name: string; isInTrip: boolean; isInline?: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className={`${s.addButton} ${isInline ? s.addInline : ""} ${isInTrip ? s.isAdded : ""}`} onClick={onToggle}
+      aria-pressed={isInTrip} aria-label={isInTrip ? `${name} 여행에 담김, 누르면 빼요` : `${name} 여행에 담기`}>
+      {isInTrip ? <Check size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
+      {isInTrip ? "담김" : "담기"}
+    </button>
   );
 }
 
@@ -140,12 +155,7 @@ function PhotosCard({ title, items, widened, findPhoto, tripPhotoIds, onOpenPhot
               {(item.placeName || item.distanceMeters != null) && (
                 <span className={s.photoLabel}>{[item.placeName, isAway(item.distanceMeters) ? formatDistance(item.distanceMeters!) : null].filter(Boolean).join(" · ")}</span>
               )}
-              {photo && (
-                <button type="button" className={`${s.addButton} ${isInTrip ? s.isAdded : ""}`} onClick={() => onToggleTrip(photo)}
-                  aria-pressed={isInTrip} aria-label={isInTrip ? "여행에서 빼기" : "여행에 담기"}>
-                  {isInTrip ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                </button>
-              )}
+              {photo && <TripButton name={item.placeName ?? item.title} isInTrip={isInTrip} onToggle={() => onToggleTrip(photo)} />}
             </div>
           );
         })}
@@ -187,12 +197,7 @@ function SpotsCard({ title, items, widened, findPhoto, tripPhotoIds, disabled, o
                   사진 <ArrowRight size={12} aria-hidden="true" />
                 </button>
               )}
-              {photo && (
-                <button type="button" className={`${s.addButton} ${s.addInline} ${isInTrip ? s.isAdded : ""}`} onClick={() => onToggleTrip(photo)}
-                  aria-pressed={isInTrip} aria-label={isInTrip ? `${item.name} 여행에서 빼기` : `${item.name} 여행에 담기`}>
-                  {isInTrip ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                </button>
-              )}
+              {photo && <TripButton name={item.name} isInTrip={isInTrip} isInline onToggle={() => onToggleTrip(photo)} />}
             </li>
           );
         })}

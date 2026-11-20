@@ -10,9 +10,10 @@ import { SimilarPhotos } from "./similar-photos"
 type PhotoDetailDialogProps = {
   actionError?: string
   photo: Photo | null
-  liked: boolean
-  onLike: (photo: Photo) => void
   saved: boolean
+  /** 이 사진을 저장한 사람 수. 모르면 보여 주지 않는다. */
+  saveCount?: number
+  savedIds: string[]
   selected: boolean
   onClose: () => void
   onSave: (photo: Photo) => void
@@ -23,7 +24,7 @@ type PhotoDetailDialogProps = {
   onOpenPhoto: (photo: Photo) => void
 }
 
-export function PhotoDetailDialog({ photo, liked, onLike, saved, selected, onClose, onSave, onAdd, onMap, onCredits, actionError, similarPhotos, onOpenPhoto }: PhotoDetailDialogProps) {
+export function PhotoDetailDialog({ photo, saved, saveCount, savedIds, selected, onClose, onSave, onAdd, onMap, onCredits, actionError, similarPhotos, onOpenPhoto }: PhotoDetailDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -72,13 +73,13 @@ export function PhotoDetailDialog({ photo, liked, onLike, saved, selected, onClo
                 </>
               )}
             </div>
-            <div className="detail-actions" style={{flexWrap:'wrap'}}><button className="button-quiet" aria-pressed={liked} onClick={()=>onLike(photo)}>{liked ? '좋아요 취소' : '사진 좋아요'}</button>
-              <button className="button-quiet" onClick={() => onSave(photo)} aria-pressed={saved}><Bookmark aria-hidden="true" />{saved ? "보관함에 저장됨" : "사진 저장"}</button>
+            <div className="detail-actions" style={{flexWrap:'wrap'}}>
+              <button className="button-quiet" onClick={() => onSave(photo)} aria-pressed={saved}><Bookmark aria-hidden="true" />{saved ? "보관함에 저장됨" : "사진 저장"}{saveCount != null && saveCount > 0 && <span aria-label={`${saveCount}명이 저장`}> · {saveCount}</span>}</button>
               <button className="button-primary" onClick={() => onAdd(photo)}><Plus aria-hidden="true" />{selected ? "여행 계획에서 빼기" : "여행 계획에 넣기"}<ArrowDownRight aria-hidden="true" /></button>
             </div>
             {!photo.placeId && <p role="note">이 사진은 장소를 확인 중이라 아직 일정에 넣을 수 없어요. 사진 보관함에는 저장할 수 있어요.</p>}
             {actionError && <p role="alert">{actionError}</p>}
-            <SimilarPhotos title="이런 장면은 어떠세요?" photos={similarPhotos} layout="grid" onOpen={onOpenPhoto} />
+            <SimilarPhotos title="이런 장면은 어떠세요?" photos={similarPhotos} savedIds={savedIds} onOpen={onOpenPhoto} onToggleSave={onSave} />
             <button className="all-credits-link" onClick={onCredits}>전체 사진 출처와 이용조건 보기 <ArrowUpRight aria-hidden="true" /></button>
           </section>
         </div>

@@ -5,6 +5,7 @@ import s from "./nearie.module.css";
 type Props = {
   onOpenSaved: () => void;
   photos: import("@/lib/neareast-data").Photo[];
+  places: import("@/lib/neareast-api").Place[];
   userId: string;
   trip: TripPlan;
   setTrip: (trip: TripPlan) => void;
@@ -24,6 +25,7 @@ export function PlannerView({
   saved,
   preferred,
   photos,
+  places,
   userId,
   onOpenSaved,
   onOpenPhoto,
@@ -36,6 +38,7 @@ export function PlannerView({
       <NearieChat
         onOpenSaved={onOpenSaved}
         photos={photos}
+        places={places}
         userId={userId}
         trip={trip}
         apply={setTrip}
