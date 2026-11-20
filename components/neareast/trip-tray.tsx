@@ -18,7 +18,7 @@ export function TripTray({ photos, onPlan, onClear }: TripTrayProps) {
   const visiblePhotos = photos.slice(-MAX_VISIBLE_THUMBNAILS);
 
   return (
-    <aside className={styles.tray} aria-label="여행에 담은 장소">
+    <aside className={styles.tray} aria-label="여행에 담은 사진">
       <div className={styles.thumbnails} aria-hidden="true">
         {visiblePhotos.map((photo) => (
           <span key={photo.id} className={styles.thumbnail}>
@@ -27,12 +27,12 @@ export function TripTray({ photos, onPlan, onClear }: TripTrayProps) {
         ))}
       </div>
       <p className={styles.count} role="status">
-        <strong>{photos.length}곳</strong> 담았어요
+        <strong>{photos.length}장</strong> 담았어요
       </p>
       <button type="button" className={styles.planButton} onClick={onPlan}>
         이대로 계획 맡겨보기 <ArrowRight aria-hidden="true" />
       </button>
-      <button type="button" className={styles.clearButton} onClick={onClear} aria-label="담은 장소 모두 비우기">
+      <button type="button" className={styles.clearButton} onClick={onClear} aria-label="담은 사진 모두 비우기">
         <X aria-hidden="true" />
       </button>
     </aside>

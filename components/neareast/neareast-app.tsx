@@ -16,6 +16,7 @@ import { CreditsDialog } from "./credits-dialog";
 import type { PersonalPhoto } from "./personal-photos";
 import type { Photo, SectionId, PhotoCategory } from "@/lib/neareast-data";
 import { newTrip, type TripPlan } from "@/lib/neareast-trip";
+import { useSimilarPhotos } from "@/lib/similar-photos";
 import {
   api,
   allItems,
@@ -28,6 +29,10 @@ import {
   type Place,
   type User,
 } from "@/lib/neareast-api";
+
+// 백엔드 계획 요청이 받는 selectedPhotoIds 최대 개수와 같다
+const MAX_TRIP_PHOTOS = 30;
+const NO_PHOTO_IDS: string[] = [];
 
 export function NeareastApp() {
   const [landing, setLanding] = useState(true),
@@ -195,18 +200,17 @@ export function NeareastApp() {
         return;
       }
       // 담아도 화면은 그대로 둔다. 다 고른 뒤 오른쪽 아래 버튼으로 Neary에게 넘어간다.
-      setTrip((current) => {
-        const existing = current.photoIds.find(
-          (id) =>
-            allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
-        );
-        return {
-          ...newTrip(),
-          photoIds: existing
-            ? current.photoIds.filter((id) => id !== existing)
-            : [...current.photoIds, photo.id],
-        };
-      });
+      if (!trip.photoIds.includes(photo.id) && trip.photoIds.length >= MAX_TRIP_PHOTOS) {
+        setError(`사진은 ${MAX_TRIP_PHOTOS}장까지 담을 수 있어요.`);
+        return;
+      }
+      // 같은 장소의 사진도 장면이 다르면 따로 담는다. 무엇을 찍고 싶은지가 추천의 기준이다.
+      setTrip((current) => ({
+        ...newTrip(),
+        photoIds: current.photoIds.includes(photo.id)
+          ? current.photoIds.filter((id) => id !== photo.id)
+          : [...current.photoIds, photo.id],
+      }));
     });
   async function upload(file: File, scene?: Omit<Photo, "image">) {
     const body = new FormData();
@@ -251,14 +255,9 @@ export function NeareastApp() {
     setSection("explore");
     void refresh().catch((error) => setError(error.message));
   }
-  const selected = allPhotos
-    .filter((photo) =>
-      trip.photoIds.some(
-        (id) =>
-          allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
-      ),
-    )
-    .map((photo) => photo.id);
+  const selected = trip.photoIds;
+  const similarToDetail = useSimilarPhotos(detail ? [detail.id] : NO_PHOTO_IDS, catalogPlaces, 6);
+  const similarToTrip = useSimilarPhotos(trip.photoIds, catalogPlaces, 12);
   return (
     <>
       {landing ? (
@@ -316,6 +315,7 @@ export function NeareastApp() {
               onToggleSave={save}
               onToggleTrip={add}
               onCredits={() => setCredits(true)}
+              similarToTrip={similarToTrip}
             />
           )}
           {section === "map" && (
@@ -417,6 +417,8 @@ export function NeareastApp() {
               nav("map");
             }}
             onCredits={() => setCredits(true)}
+            similarPhotos={similarToDetail}
+            onOpenPhoto={setDetail}
           />
           <CreditsDialog
             open={credits}
