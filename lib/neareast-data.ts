@@ -17,6 +17,9 @@ export type PhotoCredit = {
 }
 
 export type Photo = PhotoCredit & {
+  placeId?: string
+  apiLikeCount?: number
+  publicationStatus?: string
   displayTitle: string
   category: PhotoCategory
   location: string

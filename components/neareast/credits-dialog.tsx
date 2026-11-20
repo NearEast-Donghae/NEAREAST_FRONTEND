@@ -3,11 +3,11 @@
 import { useEffect, useRef } from "react"
 import Image from "next/image"
 import { ArrowUpRight, X } from "lucide-react"
-import { photos, dateForPhoto } from "@/lib/neareast-data"
+import { type Photo, dateForPhoto } from "@/lib/neareast-data"
 
-type CreditsDialogProps = { open: boolean; onClose: () => void }
+type CreditsDialogProps = { photos: Photo[]; open: boolean; onClose: () => void }
 
-export function CreditsDialog({ open, onClose }: CreditsDialogProps) {
+export function CreditsDialog({ open, onClose, photos }: CreditsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = dialogRef.current
@@ -27,11 +27,11 @@ export function CreditsDialog({ open, onClose }: CreditsDialogProps) {
           <article className="credits-row" key={photo.id}>
             <div className="credits-thumb"><Image src={photo.image!} alt="" fill sizes="80px" /></div>
             <div className="credits-copy"><strong>{photo.displayTitle}</strong><p>{photo.photographer} · {photo.provider} · {dateForPhoto(photo.photographedAt)}</p><span>{photo.licenseName}</span></div>
-            <div className="credits-links"><a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${photo.displayTitle} 원본 자료 새 창`}><ArrowUpRight aria-hidden="true" /></a><a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="license-link">이용조건</a></div>
+            <div className="credits-links">{photo.sourceUrl && <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${photo.displayTitle} 원본 자료 새 창`}><ArrowUpRight aria-hidden="true" /></a>}{photo.licenseUrl && <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" className="license-link">이용조건</a>}</div>
           </article>
         ))}
       </div>
-      <p className="credits-footnote">전시 계정과 장소 소개 문구는 시연용입니다. 사진 저작자와 출처는 원본 메타데이터를 그대로 표시합니다. 사진은 제공된 대표 장소 권역을 연결하며 실제 촬영 지점은 별도 확인이 필요합니다.</p>
+      <p className="credits-footnote">사진과 출처는 서버의 등록 정보를 사용합니다. 사진 저작자와 출처는 원본 메타데이터를 그대로 표시합니다. 사진은 제공된 대표 장소 권역을 연결하며 실제 촬영 지점은 별도 확인이 필요합니다.</p>
     </dialog>
   )
 }

@@ -1,165 +1,226 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Sparkles } from "lucide-react";
-import { photos } from "@/lib/neareast-data";
-import { schedule, type TripPlan } from "@/lib/neareast-trip";
+import type { Photo } from "@/lib/neareast-data";
+import type { TripPlan } from "@/lib/neareast-trip";
+import {
+  api,
+  jsonRequest,
+  mapPlan,
+  type ApiPlan,
+  type Job,
+  type Proposal,
+  type PlanStop,
+} from "@/lib/neareast-api";
 import s from "./nearie.module.css";
-const prompts = [
-  "내일 묵호역에서 바다 여행",
-  "동해역에서 철도 사진 여행",
-  "담은 장소로 일정 짜줘",
-];
+
+type Turn = { user: string; answer: string };
+const missingLabels: Record<string, string> = {
+  startsAt: "출발 날짜와 시간",
+  endsAt: "종료 날짜와 시간",
+  transportMode: "이동 방법(자차 또는 대중교통)",
+};
+const failureLabels: Record<string, string> = {
+  openai_quota_or_rate_limit:
+    "AI 요청 한도에 도달했어요. 잠시 후 다시 요청해 주세요.",
+  tmap_http_403: "교통 API 권한을 확인해야 해요.",
+  transit_route_unavailable: "현재 조건에 맞는 대중교통 경로를 찾지 못했어요.",
+  route_call_budget_exhausted:
+    "경로 비교 한도에 도달했어요. 방문 장소나 기간을 줄여 주세요.",
+};
+
 export function NearieChat({
   trip,
   apply,
-  preferred,
   onSave,
   saved,
+  photos,
+  userId,
 }: {
   trip: TripPlan;
   apply: (trip: TripPlan) => void;
   preferred: string[];
   onSave: () => void;
   saved: boolean;
+  photos: Photo[];
+  userId: string;
 }) {
   const [text, setText] = useState(""),
-    [history, setHistory] = useState<{ user: string; answer: string }[]>([]),
-    [pending, setPending] = useState<{ plan: TripPlan; base: string } | null>(
-      null,
-    );
-  const transcript = useRef<HTMLDivElement>(null);
-  const valid = pending?.base === JSON.stringify(trip) ? pending.plan : null;
-
+    [history, setHistory] = useState<Turn[]>([]);
+  const [pending, setPending] = useState<{
+    id: string;
+    result: Proposal;
+  } | null>(null);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const transcript = useRef<HTMLDivElement>(null),
+    alive = useRef(true);
+  const historyKey = `neareast-history:${userId}`,
+    jobKey = `neareast-job:${userId}`;
   useEffect(() => {
-    const log = transcript.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [history]);
-  function respond(user: string, answer: string) {
-    setHistory((h) => [...h.slice(-9), { user, answer }]);
+    alive.current = true;
+    try {
+      setHistory(JSON.parse(sessionStorage.getItem(historyKey) ?? "[]"));
+    } catch {
+      setHistory([]);
+    }
+    const jobId = sessionStorage.getItem(jobKey);
+    if (jobId) {
+      setBusy(true);
+      void poll(jobId)
+        .catch((error) => setError(error.message))
+        .finally(() => setBusy(false));
+    }
+    return () => {
+      alive.current = false;
+    };
+  }, [userId]);
+  useEffect(() => {
+    if (transcript.current)
+      transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [history, busy]);
+  function answer(user: string, response: string) {
+    if (!alive.current) return;
+    setHistory((current) => {
+      const next = [...current.slice(-9), { user, answer: response }];
+      sessionStorage.setItem(historyKey, JSON.stringify(next));
+      return next;
+    });
   }
-  function send(value: string) {
-    const user = value.trim();
-    if (!user) return;
+  async function poll(jobId: string, userText = "진행 중인 요청") {
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const job = await api<Job>(`/plan-proposals/${jobId}`);
+      if (!alive.current) return;
+      if (job.status === "failed") {
+        sessionStorage.removeItem(jobKey);
+        throw new Error(
+          failureLabels[job.errorCode ?? ""] ??
+            `계획을 만들지 못했어요. 조건을 조정해 주세요. (${job.errorCode ?? "unknown"})`,
+        );
+      }
+      if (job.status === "completed") {
+        if (job.result.needsInput?.length) {
+          sessionStorage.removeItem(jobKey);
+          answer(
+            userText,
+            `${job.result.needsInput.map((key) => missingLabels[key] ?? key).join(", ")}을 알려 주세요.`,
+          );
+        } else if (!job.result.feasible) {
+          sessionStorage.removeItem(jobKey);
+          answer(
+            userText,
+            "이 조건으로 이동 시간과 촬영 시간대를 맞추기 어려워요. 시간 범위를 늘리거나 필수 장소를 줄여 주세요.",
+          );
+        } else {
+          setPending({ id: job.id, result: job.result });
+          setAccepted(false);
+          answer(
+            userText,
+            job.result.explanation ??
+              job.result.title ??
+              "실제 이동 경로를 확인한 출사 제안이에요.",
+          );
+        }
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    throw new Error(
+      "계획을 계속 계산 중이에요. 이 화면을 다시 열면 진행 상황을 확인할 수 있어요.",
+    );
+  }
+  async function send(value: string) {
+    const userText = value.trim();
+    if (!userText || busy) return;
+    setBusy(true);
+    setError("");
     setText("");
     setPending(null);
-    const date = new Date();
-    if (user.includes("내일")) date.setDate(date.getDate() + 1);
-    const origin =
-      user.match(/(묵호역|동해역|추암역)(?:에서|\s*출발)/)?.[1] ?? trip.origin;
-    const category = /철도|기차|열차/.test(user)
-      ? "철도"
-      : /바다|해변/.test(user)
-        ? "바다"
-        : /마을|골목/.test(user)
-          ? "마을"
-          : /겨울|눈/.test(user)
-            ? "겨울"
-            : preferred[0];
-    const unique = photos.filter(
-      (p, i) => photos.findIndex((x) => x.location === p.location) === i,
-    );
-    const mentioned = unique.filter(
-      (p) =>
-        user.includes(p.location) &&
-        !(p.location === origin && user.includes(origin + "에서")),
-    );
-    let ids = [...trip.photoIds];
-    if (/빼|제외|삭제/.test(user)) {
-      ids = ids.filter(
-        (id) =>
-          !mentioned.some(
-            (p) => photos.find((x) => x.id === id)?.location === p.location,
-          ),
-      );
-      if (ids.length === trip.photoIds.length || !ids.length) {
-        respond(
-          user,
-          "일정에 있는 장소명을 알려주세요. 적어도 한 곳은 남겨야 해요.",
-        );
-        return;
-      }
-    } else if (/역순|거꾸로/.test(user)) ids.reverse();
-    else if (/먼저|처음/.test(user) && mentioned.length) {
-      ids = [mentioned[0].id, ...ids.filter((id) => id !== mentioned[0].id)];
-    } else {
-      if (!ids.length && user === prompts[2]) {
-        respond(
-          user,
-          "아직 담은 장소가 없어요. “바다 여행”이나 “철도 여행”을 골라주시면 제가 장소부터 추천할게요.",
-        );
-        return;
-      }
-      for (const p of mentioned)
-        if (
-          !ids.some(
-            (id) => photos.find((x) => x.id === id)?.location === p.location,
+    try {
+      const clientRequestId = crypto.randomUUID();
+      const job = trip.id
+        ? await api<Job>(
+            `/plans/${trip.id}/revision-proposals`,
+            jsonRequest("POST", {
+              clientRequestId,
+              expectedRevision: trip.revision,
+              instruction: userText,
+            }),
           )
-        )
-          ids.push(p.id);
-      if (!ids.length || /추천|추가/.test(user)) {
-        const sorted = [...unique].sort(
-          (a, b) =>
-            Number(b.category === category) - Number(a.category === category),
-        );
-        ids.push(
-          ...sorted
-            .filter(
-              (p) =>
-                !ids.some(
-                  (id) =>
-                    photos.find((x) => x.id === id)?.location === p.location,
-                ),
-            )
-            .slice(0, ids.length ? 1 : 3)
-            .map((p) => p.id),
-        );
-      }
+        : await api<Job>(
+            "/plan-proposals",
+            jsonRequest("POST", {
+              clientRequestId,
+              conditions: {
+                selectedPhotoIds: trip.photoIds,
+                requiredPlaceIds: [
+                  ...new Set(
+                    photos
+                      .filter((photo) => trip.photoIds.includes(photo.id))
+                      .flatMap((photo) =>
+                        photo.placeId ? [photo.placeId] : [],
+                      ),
+                  ),
+                ],
+              },
+              instruction: [
+                ...history
+                  .slice(-8)
+                  .map((turn) => `사용자: ${turn.user}\n안내: ${turn.answer}`),
+                `현재 사용자 요청: ${userText}`,
+              ]
+                .join("\n")
+                .slice(-4000),
+            }),
+          );
+      sessionStorage.setItem(jobKey, job.id);
+      await poll(job.id, userText);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "요청을 처리하지 못했어요.",
+      );
+    } finally {
+      if (alive.current) setBusy(false);
     }
-    if (!ids.length) {
-      respond(user, "먼저 어떤 장면을 보고 싶은지 알려주세요.");
-      return;
-    }
-    const hour = user.match(/(오후\s*|오전\s*)?(\d{1,2})시(?!간)/);
-    let start = trip.start;
-    if (hour) {
-      const h = Number(hour[2]);
-      if (h < 24)
-        start =
-          String(
-            hour[1] ? (h % 12) + (hour[1].includes("오후") ? 12 : 0) : h,
-          ).padStart(2, "0") + ":00";
-    }
-    const pace = /버스|대중교통/.test(user)
-      ? "대중교통"
-      : /자동차|자가용/.test(user)
-        ? "자동차"
-        : /도보|걸어/.test(user)
-          ? "도보"
-          : trip.pace;
-    const plan = {
-      ...trip,
-      photoIds: ids,
-      id: trip.id || crypto.randomUUID(),
-      date:
-        user.includes("내일") || user.includes("오늘") || !trip.date
-          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-          : trip.date,
-      origin,
-      start,
-      pace,
-    };
-    const result = schedule(plan, photos);
-    respond(
-      user,
-      `${plan.date} ${origin} 출발로 제안해요. 첫 장소 도착은 ${start}, 이동 방식은 ${pace}로 잡았어요.\n${result.stops.map((st) => st.time + " " + st.photo.location).join(" → ")}\n첫 방문부터 약 ${result.total}분이에요. 이 일정으로 할까요?`,
-    );
-    setPending({ plan, base: JSON.stringify(trip) });
   }
+  async function confirm() {
+    if (!pending || !accepted || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const plan = await api<ApiPlan>(
+        `/plan-proposals/${pending.id}/confirmations`,
+        jsonRequest("POST", { acceptAssumptions: true }),
+      );
+      apply(mapPlan(plan));
+      setPending(null);
+      sessionStorage.removeItem(jobKey);
+      onSave();
+      answer(
+        "이 일정으로 할게",
+        "확정한 여행을 내 계정의 보관함에 저장했어요. 변경하고 싶은 부분을 말하면 수정안을 제안할게요.",
+      );
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "저장하지 못했어요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const prompts = trip.id
+    ? [
+        "같은 장소에서 촬영 시간을 60분으로 늘려줘",
+        "필수 장소는 유지하고 이동이 적게 수정해줘",
+      ]
+    : [
+        "내일 10시부터 17시까지 묵호역 출발·도착, 자차로 바다 출사 한 곳 추천해줘",
+        "내일 10시부터 17시까지 동해역 출발·도착, 대중교통으로 담은 장소를 여행할게",
+      ];
   return (
     <>
       <section className={s.card} aria-label="Neary와 여행 대화">
         <header>
-          <span className={s.orb} aria-hidden="true">
+          <span className={s.orb}>
             <Sparkles size={20} />
           </span>
           <div>
@@ -169,104 +230,180 @@ export function NearieChat({
         </header>
         {!history.length && (
           <>
-            <h2>어떤 동해 여행을<br />계획해 볼까요?</h2>
-            <p>출발역과 원하는 풍경을 알려주시면 방문 순서와 시간을 제안할게요.</p>
+            <h2>
+              어떤 동해 여행을
+              <br />
+              계획해 볼까요?
+            </h2>
+            <p>
+              여행 날짜·시작과 종료 시간·이동 방법, 원하는 풍경을 알려 주세요.
+            </p>
           </>
         )}
-        <div ref={transcript} className={s.transcript} role="log" aria-label="대화 기록" tabIndex={history.length ? 0 : undefined}>
-          {history.map((m, i) => (
-            <div key={i} className={s.turn}>
+        <div
+          ref={transcript}
+          className={s.transcript}
+          role="log"
+          aria-label="대화 기록"
+        >
+          {history.map((turn, index) => (
+            <div className={s.turn} key={index}>
               <small>나</small>
-              <p>{m.user}</p>
+              <p>{turn.user}</p>
               <small>Neary</small>
-              <p>{m.answer}</p>
+              <p>{turn.answer}</p>
             </div>
           ))}
         </div>
-        {valid && (
-          <div className={s.choices}>
-            <button
-              className="button-primary"
-              onClick={() => {
-                apply(valid);
-                setPending(null);
-                respond("이 일정으로 할게", "여행 일정에 반영했어요. 일정 요약에서 방문 순서를 확인할 수 있어요.");
-              }}
-            >
-              이 일정으로 할게
-            </button>
-            <button
-              className="button-quiet"
-              onClick={() => {
-                setPending(null);
-                respond("제안 취소", "제안한 일정을 반영하지 않았어요.");
-              }}
-            >
-              제안 취소
-            </button>
-          </div>
+        {busy && (
+          <p role="status">
+            장소와 이동 경로를 확인하고 있어요. 잠시 기다려 주세요…
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {pending && (
+          <>
+            <p>{pending.result.notice}</p>
+            {pending.result.assumptions?.map((item, index) => (
+              <p key={index}>{item}</p>
+            ))}
+            <label className="integration-consent">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(event) => setAccepted(event.target.checked)}
+              />
+              예상 이동 시간과 날씨·출입·주차 등 미확인 조건을 확인했어요.
+            </label>
+            <div className={s.choices}>
+              <button
+                className="button-primary"
+                disabled={!accepted || busy}
+                onClick={confirm}
+              >
+                이 일정으로 할게
+              </button>
+              <button
+                className="button-quiet"
+                disabled={busy}
+                onClick={() => {
+                  setPending(null);
+                  sessionStorage.removeItem(jobKey);
+                }}
+              >
+                제안 취소
+              </button>
+            </div>
+          </>
         )}
         <div className={s.choices}>
-          {(trip.id ? ["방문 순서 거꾸로", "장소 하나 더 추천"] : prompts).map((p) => (
-            <button type="button" key={p} onClick={() => send(p)}>
-              {p} ↗
+          {prompts.map((prompt) => (
+            <button
+              key={prompt}
+              disabled={busy}
+              onClick={() => void send(prompt)}
+            >
+              {prompt} ↗
             </button>
           ))}
-          {trip.id && !valid && (
-            <button type="button" onClick={onSave} disabled={saved}>
-              {saved ? "보관함에 저장됨" : "일정 저장"}
+          {trip.id && !pending && (
+            <button onClick={onSave} disabled={saved}>
+              {saved ? "보관함에 저장됨" : "저장 상태 확인"}
             </button>
           )}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(text);
+          }}
+        >
           <input
             aria-label="Neary에게 여행 요청"
-            placeholder="Neary에게 여행 계획을 부탁하세요"
+            placeholder="날짜와 이동 방법, 원하는 장면을 알려 주세요"
             value={text}
-            maxLength={500}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
+            maxLength={1000}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && event.nativeEvent.isComposing)
+                event.preventDefault();
             }}
           />
-          <button disabled={!text.trim()} aria-label="메시지 보내기">
+          <button disabled={busy || !text.trim()} aria-label="메시지 보내기">
             <ArrowUp size={19} />
           </button>
         </form>
-        <small>대화형 시연 · 실제 AI 및 열차 시간표 미연동</small>
+        <small>
+          AI 일정 제안 · 교통 API 예상 시간 기준 · 정확한 열차 시각은 별도 확인
+        </small>
       </section>
-      <PlanSummary trip={valid ?? trip} proposed={!!valid} />
+      <PlanSummary trip={trip} proposal={pending?.result} photos={photos} />
     </>
   );
 }
-
-function PlanSummary({ trip, proposed }: { trip: TripPlan; proposed: boolean }) {
-  const { stops, total } = schedule(trip, photos);
-  const planned = !!trip.id;
-  const status = proposed ? "확정 전 제안" : planned ? "확정된 일정" : stops.length ? "담아 둔 장소" : "시작 전";
-
+function PlanSummary({
+  trip,
+  proposal,
+  photos,
+}: {
+  trip: TripPlan;
+  proposal?: Proposal;
+  photos: Photo[];
+}) {
+  const startsAt = proposal?.conditions?.startsAt ?? trip.serverPlan?.startsAt;
+  const travelDate =
+    typeof startsAt === "string"
+      ? new Date(startsAt).toLocaleDateString("ko-KR", {
+          timeZone: "Asia/Seoul",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : trip.date;
+  const stops: PlanStop[] =
+    proposal?.days?.flatMap((day) => day.stops ?? []) ??
+    trip.serverPlan?.stops ??
+    [];
+  const labels = stops.length
+    ? stops.map((stop) => ({
+        name: stop.name ?? stop.placeSnapshot?.name ?? stop.placeId,
+        time: new Date(stop.arrivalAt).toLocaleTimeString("ko-KR", {
+          timeZone: "Asia/Seoul",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      }))
+    : photos
+        .filter((photo) => trip.photoIds.includes(photo.id))
+        .map((photo) => ({ name: photo.location, time: "" }));
   return (
     <aside className={s.summary} aria-labelledby="neary-plan-summary">
       <div className={s.summaryHeading}>
         <h2 id="neary-plan-summary">일정 요약</h2>
-        <span>{status}</span>
+        <span>
+          {proposal ? "확정 전 제안" : trip.id ? "저장된 일정" : "담아 둔 장소"}
+        </span>
       </div>
-      {!stops.length ? (
-        <p>대화를 시작하면 일정이 여기에 표시돼요.</p>
-      ) : (
+      {labels.length ? (
         <>
-          {planned && <p>{trip.date} · {trip.origin} 출발</p>}
+          <p>{proposal?.title ?? trip.title}</p>
+          {travelDate && <p>{travelDate}</p>}
           <ol>
-            {stops.slice(0, 3).map(({ photo, time }) => (
-              <li key={photo.id}>
-                {planned && <span>{time}</span>}
-                {photo.location}
+            {labels.map((stop, index) => (
+              <li key={index}>
+                <span>{stop.time}</span>
+                {stop.name}
               </li>
             ))}
           </ol>
-          {stops.length > 3 && <p>외 {stops.length - 3}곳</p>}
-          {planned && <p className={s.summaryTotal}>{trip.pace} · 예시 소요 {total}분</p>}
+          {proposal?.totalTravelSeconds !== undefined && (
+            <p className={s.summaryTotal}>
+              예상 이동 {Math.round(proposal.totalTravelSeconds / 60)}분
+            </p>
+          )}
         </>
+      ) : (
+        <p>사진을 담거나 여행을 요청하면 일정이 여기에 표시돼요.</p>
       )}
     </aside>
   );

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CinematicLanding } from "./cinematic-landing";
 import { SiteHeader } from "./site-header";
 import { ExploreView } from "./explore-view";
@@ -7,264 +7,386 @@ import { MapView } from "./map-view";
 import { PlannerView } from "./planner-view";
 import { SavedView, type SavedTab } from "./saved-view";
 import { AccountPreview } from "./account-preview";
-import type { PersonalPhoto } from "./personal-photos";
 import { PhotoDetailDialog } from "./photo-detail-dialog";
 import { CreditsDialog } from "./credits-dialog";
-import {
-  photos,
-  type Photo,
-  type SectionId,
-  type PhotoCategory,
-} from "@/lib/neareast-data";
+import type { PersonalPhoto } from "./personal-photos";
+import type { Photo, SectionId, PhotoCategory } from "@/lib/neareast-data";
 import { newTrip, type TripPlan } from "@/lib/neareast-trip";
-import s from "./journal.module.css";
-const toggle = (ids: string[], id: string) =>
-  ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-const samePlace = (ids: string[]) =>
-  photos
-    .filter((p) =>
-      ids.some(
-        (id) => photos.find((x) => x.id === id)?.location === p.location,
-      ),
-    )
-    .map((p) => p.id);
+import {
+  api,
+  allItems,
+  jsonRequest,
+  mapPhoto,
+  mapPlan,
+  ApiError,
+  type ApiPhoto,
+  type ApiPlan,
+  type Place,
+  type User,
+} from "@/lib/neareast-api";
+
 export function NeareastApp() {
   const [landing, setLanding] = useState(true),
-    [section, setSection] = useState<SectionId>("explore"),
-    [detail, setDetail] = useState<Photo | null>(null),
-    [credits, setCredits] = useState(false),
-    [focus, setFocus] = useState<string | null>(null),
-    [tab, setTab] = useState<SavedTab>("photos"),
-    [tastes, setTastes] = useState<PhotoCategory[]>([]),
-    [accountOpen, setAccountOpen] = useState(false),
-    [personalPhotos, setPersonalPhotos] = useState<PersonalPhoto[]>([]),
-    [likes, setLikes] = useState<string[]>([]),
-    [saved, setSaved] = useState<string[]>([]),
-    [trip, setTrip] = useState<TripPlan>(newTrip),
-    [plans, setPlans] = useState<TripPlan[]>([]),
-    [scenes, setScenes] = useState<Photo[]>([]),
-    [demo, setDemo] = useState(false),
-    [pending, setPending] = useState<null | (() => void)>(null);
-  const notice = useRef<HTMLDialogElement>(null);
-  const sceneUrls = useRef(new Set<string>());
-  useEffect(() => {
-    const urls = sceneUrls.current;
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-      urls.clear();
-    };
+    [section, setSection] = useState<SectionId>("explore");
+  const [detail, setDetail] = useState<Photo | null>(null),
+    [credits, setCredits] = useState(false);
+  const [focus, setFocus] = useState<string | null>(null),
+    [tab, setTab] = useState<SavedTab>("photos");
+  const [tastes, setTastes] = useState<PhotoCategory[]>([]),
+    [accountOpen, setAccountOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null),
+    [photos, setPhotos] = useState<Photo[]>([]);
+  const [allPhotos, setAllPhotos] = useState<Photo[]>([]),
+    [personalPhotos, setPersonalPhotos] = useState<PersonalPhoto[]>([]);
+  const [likes, setLikes] = useState<string[]>([]),
+    [saved, setSaved] = useState<string[]>([]);
+  const [trip, setTrip] = useState<TripPlan>(newTrip),
+    [plans, setPlans] = useState<TripPlan[]>([]);
+  const [loading, setLoading] = useState(true),
+    [error, setError] = useState("");
+  const pending = useRef(new Set<string>());
+  const refresh = useCallback(async () => {
+    const [places, profile] = await Promise.all([
+      allItems<Place>("/places"),
+      api<User>("/users/me").catch((error) => {
+        if (error instanceof ApiError && error.status === 401) return null;
+        throw error;
+      }),
+    ]);
+    const publicPhotos = await allItems<ApiPhoto>("/photos");
+    let owned: ApiPhoto[] = [],
+      savedPhotos: ApiPhoto[] = [],
+      userPlans: ApiPlan[] = [];
+    if (profile) {
+      [owned, savedPhotos, userPlans] = await Promise.all([
+        allItems<ApiPhoto>("/photos?mine=true"),
+        allItems<ApiPhoto>("/users/me/saved-photos"),
+        allItems<ApiPlan>("/plans"),
+      ]);
+      userPlans = await Promise.all(
+        userPlans.map((plan) => api<ApiPlan>(`/plans/${plan.id}`)),
+      );
+      const onboarding = await api<{ photoIds: string[] }>(
+        "/users/me/onboarding",
+      );
+      setTastes([
+        ...new Set(
+          publicPhotos
+            .filter((photo) => onboarding.photoIds.includes(photo.id))
+            .map((photo) => mapPhoto(photo, places).category),
+        ),
+      ]);
+    } else setTastes([]);
+    setUser(profile);
+    const combined = [
+      ...new Map(
+        [...publicPhotos, ...savedPhotos, ...owned].map((photo) => [
+          photo.id,
+          photo,
+        ]),
+      ).values(),
+    ];
+    setPhotos(publicPhotos.map((photo) => mapPhoto(photo, places)));
+    setAllPhotos(combined.map((photo) => mapPhoto(photo, places)));
+    setLikes(combined.filter((photo) => photo.liked).map((photo) => photo.id));
+    setSaved(savedPhotos.map((photo) => photo.id));
+    setPersonalPhotos(
+      owned
+        .filter((photo) => photo.publicationStatus !== "hidden")
+        .map((photo) => ({
+          src: `/api/backend/photos/${photo.id}/image`,
+          name: photo.title,
+          id: photo.id,
+        })),
+    );
+    setPlans(userPlans.map(mapPlan));
+    setError("");
+    setLoading(false);
   }, []);
   useEffect(() => {
-    if (pending && !notice.current?.open) notice.current?.showModal();
-    if (!pending && notice.current?.open) notice.current.close();
-  }, [pending]);
-  function guard(fn: () => void) {
-    if (demo) fn();
-    else setPending(() => fn);
+    void refresh().catch((error) => {
+      setError(error.message);
+      setLoading(false);
+    });
+  }, [refresh]);
+  useEffect(() => {
+    function expire() {
+      if (user) setAccountOpen(true);
+      setUser(null);
+      setSaved([]);
+      setLikes([]);
+      setPersonalPhotos([]);
+      setPlans([]);
+      setTrip(newTrip());
+      setSection("explore");
+    }
+    window.addEventListener("neareast-auth-expired", expire);
+    return () => window.removeEventListener("neareast-auth-expired", expire);
+  }, [user]);
+  function guard(action: () => void) {
+    if (loading) return;
+    if (user) action();
+    else setAccountOpen(true);
   }
   function nav(next: SectionId) {
+    if (loading && (next === "planner" || next === "saved")) return;
+    if (!user && (next === "planner" || next === "saved")) {
+      setAccountOpen(true);
+      return;
+    }
     setDetail(null);
     setSection(next);
     window.scrollTo(0, 0);
   }
-  const like = (id: string) => guard(() => setLikes((cur) => toggle(cur, id)));
-  const save = (p: Photo) =>
-    guard(() =>
-      setSaved((cur) => {
-        if (p.userScene) return toggle(cur, p.id);
-        const found = cur.find(
-          (id) => photos.find((x) => x.id === id)?.location === p.location,
-        );
-        return found ? cur.filter((id) => id !== found) : [...cur, p.id];
-      }),
+  async function mutate(key: string, operation: () => Promise<unknown>) {
+    if (pending.current.has(key)) return;
+    pending.current.add(key);
+    setError("");
+    try {
+      await operation();
+      await refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "요청에 실패했어요.");
+    } finally {
+      pending.current.delete(key);
+    }
+  }
+  const like = (id: string) =>
+    guard(
+      () =>
+        void mutate(`like:${id}`, () =>
+          api(
+            `/photos/${id}/likes/me`,
+            jsonRequest(likes.includes(id) ? "DELETE" : "PUT"),
+          ),
+        ),
     );
-  const add = (p: Photo) =>
-    guard(() =>
-      setTrip((cur) => {
-        const found = cur.photoIds.find(
-          (id) => photos.find((x) => x.id === id)?.location === p.location,
+  const save = (photo: Photo) =>
+    guard(
+      () =>
+        void mutate(`save:${photo.id}`, () =>
+          api(
+            `/users/me/saved-photos/${photo.id}`,
+            jsonRequest(saved.includes(photo.id) ? "DELETE" : "PUT"),
+          ),
+        ),
+    );
+  const add = (photo: Photo) =>
+    guard(() => {
+      if (!photo.placeId) {
+        setError(
+          "장소가 확인되지 않은 사진이에요. 장소 정보가 있는 사진을 선택해 주세요.",
+        );
+        return;
+      }
+      setTrip((current) => {
+        const existing = current.photoIds.find(
+          (id) =>
+            allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
         );
         return {
-          ...cur,
-          photoIds: found
-            ? cur.photoIds.filter((id) => id !== found)
-            : [...cur.photoIds, p.userScene?.placeId ?? p.id],
+          ...newTrip(),
+          photoIds: existing
+            ? current.photoIds.filter((id) => id !== existing)
+            : [...current.photoIds, photo.id],
         };
-      }),
-    );
-  const selected = samePlace(trip.photoIds),
-    savedPlaces = [...samePlace(saved), ...scenes.filter((p) => saved.includes(p.id)).map((p) => p.id)];
+      });
+    });
+  async function upload(file: File, scene?: Omit<Photo, "image">) {
+    const body = new FormData();
+    body.set("file", file);
+    body.set("title", scene?.title ?? file.name);
+    body.set("rightsConfirmed", "true");
+    const uploaded = await api<ApiPhoto>("/photos", { method: "POST", body });
+    if (scene)
+      await api(
+        `/photos/${uploaded.id}`,
+        jsonRequest("PATCH", {
+          subjectPlaceIds: scene.placeId ? [scene.placeId] : [],
+          publicationStatus: "published",
+          ...(scene.userScene?.hasCoordinates
+            ? {
+                cameraLatitude: scene.latitude,
+                cameraLongitude: scene.longitude,
+              }
+            : {}),
+        }),
+      );
+    await refresh();
+  }
+  async function logout() {
+    await api("/sessions/current", jsonRequest("DELETE"));
+    if (user) {
+      sessionStorage.removeItem(`neareast-history:${user.id}`);
+      sessionStorage.removeItem(`neareast-job:${user.id}`);
+    }
+    setTrip(newTrip());
+    setSection("explore");
+    await refresh();
+  }
+  const selected = allPhotos
+    .filter((photo) =>
+      trip.photoIds.some(
+        (id) =>
+          allPhotos.find((item) => item.id === id)?.placeId === photo.placeId,
+      ),
+    )
+    .map((photo) => photo.id);
   return (
     <>
-    {landing ? <CinematicLanding onStart={() => setLanding(false)} onAccount={() => setAccountOpen(true)} /> : (
-    <div className="app-frame">
-      <SiteHeader
-        active={section}
-        selectedCount={trip.photoIds.length}
-        onNavigate={nav}
-        onAccount={() => setAccountOpen(true)}
-      />
-      {section === "explore" && (
-        <ExploreView
-          savedIds={savedPlaces}
-          selectedIds={selected}
-          scenes={scenes}
-          likes={likes}
-          onLike={like}
-          guard={guard}
-          onPost={(scene, file) => {
-            const image = URL.createObjectURL(file);
-            sceneUrls.current.add(image);
-            setScenes((current) => [{ ...scene, image }, ...current]);
-          }}
-          tastes={tastes}
-          onOpenPhoto={setDetail}
-          onToggleSave={save}
-          onToggleTrip={add}
-          onNavigate={nav}
-          onCredits={() => setCredits(true)}
+      {landing ? (
+        <CinematicLanding
+          onStart={() => setLanding(false)}
+          onAccount={() => setAccountOpen(true)}
         />
-      )}
-      {section === "map" && (
-        <MapView
-          likes={likes}
-          saved={savedPlaces}
-          onLike={like}
-          onSave={save}
-          rail={tastes.includes("철도") && tastes.length === 1}
-          photos={photos}
-          selectedIds={selected}
-          initialId={focus}
-          onOpenPhoto={setDetail}
-          onToggleTrip={add}
-        />
-      )}
-      {section === "planner" && (
-        <PlannerView
-          trip={trip}
-          setTrip={setTrip}
-          preferred={[
-            ...tastes,
-            ...photos
-              .filter((p) => likes.includes(p.id) || saved.includes(p.id))
-              .map((p) => p.category),
-            ...scenes
-              .filter((p) => likes.includes(p.id) || saved.includes(p.id))
-              .map((p) => p.category),
-          ]}
-          onSave={() => {
-            setPlans((cur) => [trip, ...cur.filter((p) => p.id !== trip.id)]);
-            setTab("trips");
-          }}
-          saved={plans.includes(trip)}
-        />
-      )}
-      {section === "saved" && (
-        <SavedView
-          photos={[...scenes, ...photos].filter((p) => saved.includes(p.id))}
-          allPhotos={photos}
-          personalPhotos={personalPhotos}
-          onAddPersonalPhoto={(file) => {
-            const src = URL.createObjectURL(file);
-            sceneUrls.current.add(src);
-            setPersonalPhotos((current) => [{ src, name: file.name }, ...current]);
-          }}
-          onRemovePersonalPhoto={(src) => {
-            URL.revokeObjectURL(src);
-            sceneUrls.current.delete(src);
-            setPersonalPhotos((current) => current.filter((photo) => photo.src !== src));
-          }}
-          plans={plans}
-          tab={tab}
-          onTabChange={setTab}
-          onOpenPhoto={setDetail}
-          onToggleSave={save}
-          onOpenPlan={(p) => {
-            setTrip(p);
-            nav("planner");
-          }}
-          onDeletePlan={(p) =>
-            setPlans((cur) => cur.filter((x) => x.id !== p.id))
-          }
-          onDiscover={() => nav("explore")}
-          onCreateTrip={() => {
-            setTrip(newTrip());
-            nav("planner");
-          }}
-        />
-      )}
-      {section !== "explore" && section !== "planner" && (
-        <footer className="compact-footer">
-          <span>NEAREAST / 동해 여행 기록</span>
-          <button onClick={() => setCredits(true)}>사진 출처와 이용조건</button>
-          <span>현재 탭 한정 체험</span>
-        </footer>
-      )}
-      <PhotoDetailDialog
-        photo={detail}
-        liked={!!detail && likes.includes(detail.id)}
-        onLike={(p) => like(p.id)}
-        saved={!!detail && savedPlaces.includes(detail.id)}
-        selected={!!detail && selected.includes(detail.userScene?.placeId ?? detail.id)}
-        onClose={() => setDetail(null)}
-        onSave={save}
-        onAdd={add}
-        onMap={(p) => {
-          setFocus(p.userScene?.placeId ?? p.id);
-          nav("map");
-        }}
-        onCredits={() => setCredits(true)}
-      />
-      <CreditsDialog open={credits} onClose={() => setCredits(false)} />
-      <dialog
-        ref={notice}
-        aria-labelledby="demo-title"
-        onCancel={() => setPending(null)}
-        style={{
-          margin: "auto",
-          width: "min(420px,92vw)",
-          background: "transparent",
-          color: "#f3f2e9",
-        }}
-      >
-        <div className={s.panel} style={{ margin: 0 }}>
-          <span className="eyebrow">NEAREAST / PREVIEW</span>
-          <h2 id="demo-title">회원 기능 체험</h2>
-          <p>
-            실제 서비스에서는 로그인이 필요한 기능입니다. 이 미리보기는 계정을
-            만들지 않으며, 선택·사진·일정은 새로고침하면 사라져요.
-          </p>
-          <div className={s.row} style={{ marginTop: 18 }}>
-            <button
-              className="button-primary"
-              onClick={() => {
-                setDemo(true);
-                pending?.();
-                setPending(null);
+      ) : (
+        <div className="app-frame">
+          <SiteHeader
+            active={section}
+            selectedCount={trip.photoIds.length}
+            onNavigate={nav}
+            onAccount={() => setAccountOpen(true)}
+            nickname={user?.nickname}
+          />
+          {loading && (
+            <p role="status" className="page-shell">
+              동해의 사진을 불러오고 있어요…
+            </p>
+          )}
+          {error && (
+            <div role="alert" className="page-shell integration-alert">
+              {error}{" "}
+              <button
+                className="button-quiet"
+                onClick={() =>
+                  void refresh().catch((error) => setError(error.message))
+                }
+              >
+                다시 확인
+              </button>
+            </div>
+          )}
+          {section === "explore" && (
+            <ExploreView
+              photos={photos}
+              scenes={[]}
+              likes={likes}
+              onLike={like}
+              guard={guard}
+              onPost={uploadScene}
+              savedIds={saved}
+              selectedIds={selected}
+              tastes={tastes}
+              onOpenPhoto={setDetail}
+              onToggleSave={save}
+              onToggleTrip={add}
+              onNavigate={nav}
+              onCredits={() => setCredits(true)}
+            />
+          )}
+          {section === "map" && (
+            <MapView
+              photos={photos}
+              likes={likes}
+              saved={saved}
+              onLike={like}
+              onSave={save}
+              rail={tastes.length === 1 && tastes.includes("철도")}
+              selectedIds={selected}
+              initialId={focus}
+              onOpenPhoto={setDetail}
+              onToggleTrip={add}
+            />
+          )}
+          {section === "planner" && user && (
+            <PlannerView
+              key={user.id}
+              trip={trip}
+              setTrip={setTrip}
+              preferred={tastes}
+              onSave={() =>
+                void refresh().catch((error) => setError(error.message))
+              }
+              saved={!!trip.id && plans.some((plan) => plan.id === trip.id)}
+              photos={allPhotos}
+              userId={user.id}
+            />
+          )}
+          {section === "saved" && user && (
+            <SavedView
+              photos={allPhotos.filter((photo) => saved.includes(photo.id))}
+              allPhotos={allPhotos}
+              personalPhotos={personalPhotos}
+              onAddPersonalPhoto={(file) => upload(file)}
+              onRemovePersonalPhoto={(src) => {
+                const photo = personalPhotos.find((item) => item.src === src);
+                if (photo?.id)
+                  void mutate(`remove:${photo.id}`, () =>
+                    api(`/photos/${photo.id}`, jsonRequest("DELETE")),
+                  );
               }}
-            >
-              저장 없이 체험 계속
-            </button>
-            <button className="button-quiet" onClick={() => setPending(null)}>
-              취소
-            </button>
-          </div>
+              plans={plans}
+              tab={tab}
+              onTabChange={setTab}
+              onOpenPhoto={setDetail}
+              onToggleSave={save}
+              onOpenPlan={(plan) =>
+                void mutate(`open:${plan.id}`, async () => {
+                  const full = await api<ApiPlan>(`/plans/${plan.id}`);
+                  setTrip(mapPlan(full));
+                  nav("planner");
+                })
+              }
+              onDeletePlan={(plan) =>
+                void mutate(`delete:${plan.id}`, () =>
+                  api(`/plans/${plan.id}`, jsonRequest("DELETE")),
+                )
+              }
+              onDiscover={() => nav("explore")}
+              onCreateTrip={() => {
+                setTrip(newTrip());
+                nav("planner");
+              }}
+            />
+          )}
+          <PhotoDetailDialog
+            photo={detail}
+            liked={!!detail && likes.includes(detail.id)}
+            onLike={(photo) => like(photo.id)}
+            saved={!!detail && saved.includes(detail.id)}
+            selected={!!detail && selected.includes(detail.id)}
+            onClose={() => setDetail(null)}
+            onSave={save}
+            onAdd={add}
+            onMap={(photo) => {
+              setFocus(photo.id);
+              nav("map");
+            }}
+            onCredits={() => setCredits(true)}
+          />
+          <CreditsDialog
+            open={credits}
+            photos={photos}
+            onClose={() => setCredits(false)}
+          />
         </div>
-      </dialog>
-    </div>
-    )}
-    {accountOpen && (
-      <AccountPreview
-        tastes={tastes}
-        onClose={() => setAccountOpen(false)}
-        onDone={(selection) => {
-          if (selection) setTastes(selection);
-          setAccountOpen(false);
-          setLanding(false);
-          nav("explore");
-        }}
-      />
-    )}
+      )}
+      {accountOpen && (
+        <AccountPreview
+          user={user}
+          photos={photos}
+          tastes={tastes}
+          onClose={() => setAccountOpen(false)}
+          onDone={async () => {
+            await refresh();
+            setLanding(false);
+          }}
+          onLogout={logout}
+        />
+      )}
     </>
   );
+  async function uploadScene(scene: Omit<Photo, "image">, file: File) {
+    await upload(file, scene);
+  }
 }

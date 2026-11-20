@@ -3,6 +3,8 @@ import type { TripPlan } from "@/lib/neareast-trip";
 import s from "./nearie.module.css";
 
 type Props = {
+  photos: import("@/lib/neareast-data").Photo[];
+  userId: string;
   trip: TripPlan;
   setTrip: (trip: TripPlan) => void;
   onSave: () => void;
@@ -10,10 +12,26 @@ type Props = {
   preferred: string[];
 };
 
-export function PlannerView({ trip, setTrip, onSave, saved, preferred }: Props) {
+export function PlannerView({
+  trip,
+  setTrip,
+  onSave,
+  saved,
+  preferred,
+  photos,
+  userId,
+}: Props) {
   return (
     <main className={`page-shell ${s.layout}`}>
-      <NearieChat trip={trip} apply={setTrip} preferred={preferred} onSave={onSave} saved={saved} />
+      <NearieChat
+        photos={photos}
+        userId={userId}
+        trip={trip}
+        apply={setTrip}
+        preferred={preferred}
+        onSave={onSave}
+        saved={saved}
+      />
     </main>
   );
 }

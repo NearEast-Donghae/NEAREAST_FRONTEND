@@ -5,24 +5,18 @@ import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
 import {
   categories,
-  photos,
   type Photo,
   type PhotoCategory,
 } from "@/lib/neareast-data";
 import styles from "./journal.module.css";
 
-const conceptLikes: Record<string, number> = {
-  "2907618": 128, "3544334": 86, "2943782": 104, "commons:93862411": 73,
-  "3544320": 92, "3544333": 67, "commons:3759143": 51, "3544318": 143,
-  "commons:131648425": 42, "commons:89070800": 38, "2563881": 116, "1928064": 63,
-};
-
 type Props = {
+  photos: Photo[];
   scenes: Photo[];
   likes: string[];
   onLike: (id: string) => void;
   guard: (fn: () => void) => void;
-  onPost: (scene: Omit<Photo, "image">, file: File) => void;
+  onPost: (scene: Omit<Photo, "image">, file: File) => Promise<void>;
   savedIds: string[];
   selectedIds: string[];
   tastes: PhotoCategory[];
@@ -33,6 +27,7 @@ type Props = {
   onCredits: () => void;
 };
 export function ExploreView({
+  photos,
   scenes,
   likes,
   onLike,
@@ -52,7 +47,8 @@ export function ExploreView({
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
   const likedIds = new Set(likes);
-  const countLikes = (id: string) => (conceptLikes[id] ?? 0) + Number(likedIds.has(id));
+  const countLikes = (id: string) =>
+    photos.find((photo) => photo.id === id)?.apiLikeCount ?? 0;
   const filtered = [...scenes, ...photos].filter(
     (p) =>
       (filter === "전체" ||
@@ -62,7 +58,8 @@ export function ExploreView({
         .join(" ")
         .includes(query.trim()),
   );
-  if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+  if (sort === "popular")
+    filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
 
   return (
     <main className="page-shell">
@@ -95,10 +92,28 @@ export function ExploreView({
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">
-            <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
-            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
+            <button
+              type="button"
+              className={`filter-chip ${sort === "all" ? "is-active" : ""}`}
+              aria-pressed={sort === "all"}
+              onClick={() => setSort("all")}
+            >
+              전체 순서
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${sort === "popular" ? "is-active" : ""}`}
+              aria-pressed={sort === "popular"}
+              onClick={() => setSort("popular")}
+            >
+              좋아요 순
+            </button>
           </div>
-          <button type="button" className="button-primary" onClick={() => guard(() => setUploadOpen(true))}>
+          <button
+            type="button"
+            className="button-primary"
+            onClick={() => guard(() => setUploadOpen(true))}
+          >
             <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
           </button>
         </div>
@@ -136,7 +151,9 @@ export function ExploreView({
             {filtered.length.toString().padStart(2, "0")} 장면
           </span>
         </div>
-        <div className={`${styles.masonry}${sort === "popular" ? ` ${styles.ranked}` : ""}`}>
+        <div
+          className={`${styles.masonry}${sort === "popular" ? ` ${styles.ranked}` : ""}`}
+        >
           {filtered.map((p, i) => (
             <PhotoCard
               key={p.id}
@@ -168,12 +185,18 @@ export function ExploreView({
           </div>
         )}
       </section>
-      {uploadOpen && <SceneUpload onClose={() => setUploadOpen(false)} onPost={(scene, file) => {
-        onPost(scene, file);
-        setFilter("전체");
-        setQuery("");
-        setSort("all");
-      }} />}
+      {uploadOpen && (
+        <SceneUpload
+          photos={photos}
+          onClose={() => setUploadOpen(false)}
+          onPost={async (scene, file) => {
+            await onPost(scene, file);
+            setFilter("전체");
+            setQuery("");
+            setSort("all");
+          }}
+        />
+      )}
       <footer className="site-footer">
         <span className="footer-brand">NEAREAST</span>
         <button onClick={onCredits}>사진 출처와 이용조건</button>

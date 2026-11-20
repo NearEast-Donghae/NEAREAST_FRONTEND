@@ -11,13 +11,14 @@ const navigation: { id: SectionId; label: string; icon: typeof Compass }[] = [
 ]
 
 type SiteHeaderProps = {
+  nickname?: string
   active: SectionId
   selectedCount: number
   onNavigate: (section: SectionId) => void
   onAccount: () => void
 }
 
-export function SiteHeader({ active, selectedCount, onNavigate, onAccount }: SiteHeaderProps) {
+export function SiteHeader({ active, selectedCount, onNavigate, onAccount, nickname }: SiteHeaderProps) {
   return (
     <>
       <header className="site-header">
@@ -34,7 +35,7 @@ export function SiteHeader({ active, selectedCount, onNavigate, onAccount }: Sit
           ))}
         </nav>
         <button className="account-shortcut" onClick={onAccount} aria-haspopup="dialog">
-          <UserRound aria-hidden="true" /> <span>로그인 / 회원가입</span>
+          <UserRound aria-hidden="true" /> <span>{nickname ?? "로그인 / 회원가입"}</span>
         </button>
       </header>
       <nav className="mobile-nav" aria-label="모바일 주요 메뉴">

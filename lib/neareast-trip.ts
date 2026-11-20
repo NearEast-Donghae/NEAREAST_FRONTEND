@@ -1,5 +1,7 @@
 import type { Photo } from "./neareast-data";
 export type TripPlan = {
+  revision?: number;
+  serverPlan?: import("./neareast-api").ApiPlan;
   id: string;
   title: string;
   date: string;

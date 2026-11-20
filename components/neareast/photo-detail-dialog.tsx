@@ -55,15 +55,15 @@ export function PhotoDetailDialog({ photo, liked, onLike, saved, selected, onClo
               ) : (
                 <>
                   <div className="credit-links">
-                    <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer">원본 자료 <ArrowUpRight aria-hidden="true" /></a>
-                    <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">이용 조건 <ArrowUpRight aria-hidden="true" /></a>
+                    {photo.sourceUrl && <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer">원본 자료 <ArrowUpRight aria-hidden="true" /></a>}
+                    {photo.licenseUrl && <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">이용 조건 <ArrowUpRight aria-hidden="true" /></a>}
                   </div>
                   <small>사진의 촬영 지점은 제공된 장소 권역을 기준으로 표시하며, 정확한 촬영 위치를 보증하지 않습니다.</small>
                 </>
               )}
             </div>
             <div className="detail-actions" style={{flexWrap:'wrap'}}><button className="button-quiet" aria-pressed={liked} onClick={()=>onLike(photo)}>{liked ? '좋아요 취소' : '사진 좋아요'}</button>
-              <button className="button-quiet" onClick={() => onSave(photo)} aria-pressed={saved}><Bookmark aria-hidden="true" />{saved ? "보관함에 저장됨" : "장소 저장"}</button>
+              <button className="button-quiet" onClick={() => onSave(photo)} aria-pressed={saved}><Bookmark aria-hidden="true" />{saved ? "보관함에 저장됨" : "사진 저장"}</button>
               <button className="button-primary" onClick={() => onAdd(photo)}><Plus aria-hidden="true" />{selected ? "여행 계획에서 빼기" : "여행 계획에 넣기"}<ArrowDownRight aria-hidden="true" /></button>
             </div>
             <button className="all-credits-link" onClick={onCredits}>전체 사진 출처와 이용조건 보기 <ArrowUpRight aria-hidden="true" /></button>
