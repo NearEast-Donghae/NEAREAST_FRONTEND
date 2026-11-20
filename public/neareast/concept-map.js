@@ -200,7 +200,157 @@ app.addEventListener("keydown", (event) => {
     [...app.querySelectorAll(".photo-open")].find((button) => button.dataset.id === photoId)?.focus();
   }
 });
+// ── 지도 끌어서 옮기기 ──
+// 이만큼 움직여야 끌기로 본다 — 그보다 적게 움직이면 장소 점을 누른 것으로 둔다
+const DRAG_THRESHOLD_PX = 4;
+// 개념도 그림은 가로 600 · 세로 720 단위 (concept.html의 viewBox)
+const MAP_VIEW_WIDTH = 600;
+const MAP_VIEW_HEIGHT = 720;
+let mapDrag = null;
+let isClickAfterDrag = false;
+
+// 화면 1px이 지도 그림 몇 단위인지 (그림은 영역을 꽉 채우도록 잘려 보인다: preserveAspectRatio slice)
+function mapUnitsPerPixel() {
+  const box = app.querySelector(".map-art").getBoundingClientRect();
+  return 1 / Math.max(box.width / MAP_VIEW_WIDTH, box.height / MAP_VIEW_HEIGHT);
+}
+function clampToMap(point) {
+  return {
+    x: Math.min(MAP_VIEW_WIDTH, Math.max(0, point.x)),
+    y: Math.min(MAP_VIEW_HEIGHT, Math.max(0, point.y)),
+  };
+}
+// ── 확대·축소 (마우스 휠 · 노트북 터치패드 · 두 손가락) ──
+const MIN_MAP_SCALE = 0.8;
+const MAX_MAP_SCALE = 4;
+const WHEEL_ZOOM_SPEED = 0.0015;
+// 터치패드를 두 손가락으로 벌리고 오므리면 브라우저가 ctrlKey가 붙은 휠로 보내며, 한 번의 값이 작아서 더 크게 반영한다
+const TRACKPAD_PINCH_ZOOM_SPEED = 0.01;
+const BUTTON_ZOOM_STEP = 1.25;
+const LINE_HEIGHT_PX = 16;
+const activeTouches = new Map();
+let mapPinch = null;
+
+function clampScale(scale) {
+  return Math.min(MAX_MAP_SCALE, Math.max(MIN_MAP_SCALE, scale));
+}
+/** 화면의 (clientX, clientY) 아래에 있는 지도 지점이 확대·축소 뒤에도 같은 자리에 머물도록 비율을 바꾼다 */
+function zoomMapAt(nextScale, clientX, clientY) {
+  const scale = clampScale(nextScale);
+  if (scale === mapScale) return;
+
+  const box = app.querySelector(".map-art").getBoundingClientRect();
+  const unitsPerPixel = mapUnitsPerPixel();
+  const offsetX = (clientX - (box.left + box.width / 2)) * unitsPerPixel;
+  const offsetY = (clientY - (box.top + box.height / 2)) * unitsPerPixel;
+  const focus = { x: mapFocus?.x ?? MAP_VIEW_WIDTH / 2, y: mapFocus?.y ?? MAP_VIEW_HEIGHT / 2 };
+  const pointUnderCursor = { x: focus.x + offsetX / mapScale, y: focus.y + offsetY / mapScale };
+
+  mapScale = scale;
+  mapFocus = clampToMap({ x: pointUnderCursor.x - offsetX / scale, y: pointUnderCursor.y - offsetY / scale });
+  const group = app.querySelector("#mapScaleGroup");
+  group.getAnimations().forEach((animation) => animation.cancel());
+  group.style.transform = mapTransform();
+}
+function zoomMapWithWheel(event) {
+  if (!event.target.closest(".map-art")) return;
+  // 지도 위에서 굴린 휠은 페이지 스크롤 대신 확대·축소에 쓴다
+  event.preventDefault();
+  const pixelDelta = event.deltaMode === 1 ? event.deltaY * LINE_HEIGHT_PX : event.deltaY;
+  const speed = event.ctrlKey ? TRACKPAD_PINCH_ZOOM_SPEED : WHEEL_ZOOM_SPEED;
+  zoomMapAt(mapScale * Math.exp(-pixelDelta * speed), event.clientX, event.clientY);
+}
+function touchDistance() {
+  const [first, second] = [...activeTouches.values()];
+  return Math.hypot(first.x - second.x, first.y - second.y);
+}
+function touchMidpoint() {
+  const [first, second] = [...activeTouches.values()];
+  return { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+}
+function trackTouch(event) {
+  if (event.pointerType !== "touch" || !event.target.closest(".map-art")) return false;
+  activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (activeTouches.size !== 2) return false;
+
+  // 두 번째 손가락이 닿으면 끌기를 멈추고 두 손가락 확대·축소로 바꾼다
+  mapDrag = null;
+  mapPinch = { startDistance: touchDistance(), startScale: mapScale };
+  return true;
+}
+function pinchMap(event) {
+  if (!activeTouches.has(event.pointerId)) return false;
+  activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (!mapPinch || activeTouches.size !== 2) return false;
+
+  const midpoint = touchMidpoint();
+  zoomMapAt(mapPinch.startScale * (touchDistance() / mapPinch.startDistance), midpoint.x, midpoint.y);
+  return true;
+}
+function releaseTouch(event) {
+  activeTouches.delete(event.pointerId);
+  if (!mapPinch || activeTouches.size >= 2) return;
+
+  mapPinch = null;
+  // 손가락을 뗀 자리의 장소 점이 눌린 것으로 처리되지 않게 한다
+  isClickAfterDrag = true;
+  setTimeout(() => { isClickAfterDrag = false; }, 0);
+}
+
+function startMapDrag(event) {
+  if (trackTouch(event)) return;
+  const mapArt = event.target.closest(".map-art");
+  if (event.button !== 0 || !mapArt || mapPinch) return;
+  mapDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startFocus: { x: mapFocus?.x ?? MAP_VIEW_WIDTH / 2, y: mapFocus?.y ?? MAP_VIEW_HEIGHT / 2 },
+    isMoving: false,
+  };
+}
+function moveMapDrag(event) {
+  if (pinchMap(event)) return;
+  if (!mapDrag || event.pointerId !== mapDrag.pointerId) return;
+  const movedX = event.clientX - mapDrag.startX, movedY = event.clientY - mapDrag.startY;
+  if (!mapDrag.isMoving && Math.hypot(movedX, movedY) < DRAG_THRESHOLD_PX) return;
+
+  const group = app.querySelector("#mapScaleGroup");
+  if (!mapDrag.isMoving) {
+    mapDrag.isMoving = true;
+    group.getAnimations().forEach((animation) => animation.cancel());
+    app.querySelector(".map-art").setPointerCapture(event.pointerId);
+    app.querySelector(".map-wrap").classList.add("is-dragging");
+  }
+
+  // 손가락·마우스가 움직인 만큼 지도가 그대로 따라오도록, 화면 이동량을 지도 단위로 바꿔 가운데 점을 반대로 옮긴다
+  const unitsPerPixel = mapUnitsPerPixel() / mapScale;
+  mapFocus = clampToMap({
+    x: mapDrag.startFocus.x - movedX * unitsPerPixel,
+    y: mapDrag.startFocus.y - movedY * unitsPerPixel,
+  });
+  group.style.transform = mapTransform();
+}
+function endMapDrag(event) {
+  releaseTouch(event);
+  if (!mapDrag || event.pointerId !== mapDrag.pointerId) return;
+  if (mapDrag.isMoving) {
+    // 끌기를 끝낸 자리의 장소 점이 눌린 것으로 처리되지 않게, 바로 뒤따르는 클릭 한 번은 무시한다
+    isClickAfterDrag = true;
+    setTimeout(() => { isClickAfterDrag = false; }, 0);
+    app.querySelector(".map-wrap")?.classList.remove("is-dragging");
+  }
+  mapDrag = null;
+}
+app.addEventListener("pointerdown", startMapDrag);
+app.addEventListener("pointermove", moveMapDrag);
+app.addEventListener("pointerup", endMapDrag);
+app.addEventListener("pointercancel", endMapDrag);
+// passive: false여야 휠의 기본 동작(페이지 스크롤)을 막을 수 있다
+app.addEventListener("wheel", zoomMapWithWheel, { passive: false });
+
 app.addEventListener("click", (event) => {
+  if (isClickAfterDrag && event.target.closest(".map-art")) return;
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, place: placeId } = button.dataset;
@@ -231,8 +381,8 @@ app.addEventListener("click", (event) => {
       break;
     case "reset-filters": mapFilters = new Set(["station", "spot"]); stationFilter = "all"; visibleCount = PAGE_SIZE; break;
     case "more-photos": visibleCount += PAGE_SIZE; break;
-    case "zoom-in": mapScale = Math.min(2, mapScale + 0.2); break;
-    case "zoom-out": mapScale = Math.max(0.8, mapScale - 0.2); break;
+    case "zoom-in": mapScale = clampScale(mapScale * BUTTON_ZOOM_STEP); break;
+    case "zoom-out": mapScale = clampScale(mapScale / BUTTON_ZOOM_STEP); break;
     case "zoom-reset": mapScale = 1; mapFocus = null; break;
     case "detail": case "add-plan": case "save-photo":
       if (findPhoto(id)) emit(action, id);

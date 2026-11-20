@@ -66,17 +66,8 @@
 .newChatButton:hover:not(:disabled) { background: #ffffff12; }
 .newChatButton:disabled { opacity: .4; cursor: default; }
 
-.avatar {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f3f3ea, #b9bca8 55%, #6f7362);
-  color: #20251a;
-}
-.avatarLarge { width: 44px; height: 44px; }
+/* 머리의 Neary 캐릭터 — 캔버스를 동그랗게 잘라 보여 준다 */
+.profileSprite { flex: none; display: block; width: 56px; height: 56px; overflow: hidden; border-radius: 50%; }
 
 .messages {
   flex: 1;
@@ -94,7 +85,18 @@
 .userRow { align-self: flex-end; max-width: min(82%, 600px); }
 .messageBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .userRow .messageBody { align-items: flex-end; }
+/* Neary 이름: 형광펜으로 그은 듯 아래쪽에 색을 깐다 */
 .author { color: #9da08f; font-size: 10px; letter-spacing: .16em; }
+.nearyRow .author {
+  align-self: flex-start;
+  padding: 0 4px;
+  color: #f1f0e8;
+  font-weight: 600;
+  background: linear-gradient(transparent 38%, #A0992CE0 38%, #A0992CE0 92%, transparent 92%);
+}
+/* Neary 답변과 그에 딸린 버튼은 이름보다 조금 안쪽에서 시작한다 */
+:root { --neary-reply-indent: 16px; }
+.nearyRow .bubble, .nearyRow .time { margin-left: var(--neary-reply-indent); }
 .bubble { margin: 0; color: #e7e7dd; font-size: 15px; line-height: 1.75; white-space: pre-line; }
 .userRow .bubble { padding: 12px 18px; border-radius: 14px; background: #2b2d29; }
 .errorBubble { color: #ffc4bd; }
@@ -104,22 +106,13 @@
 .typing { display: inline-flex; align-items: center; gap: 5px; color: #9da08f; font-size: 13px; }
 .typing .thinkingLine { margin-right: 6px; animation: nearyLineIn .45s ease-out; }
 @keyframes nearyLineIn { from { opacity: 0; transform: translateY(4px); } }
-/* 생각하는 동안 Neary가 좌우로 두리번거린다 */
-.lookingAround { display: inline-flex; align-self: flex-start; transform-origin: 50% 80%; animation: nearyLookAround 2.4s infinite ease-in-out; }
-@keyframes nearyLookAround {
-  0%, 100% { transform: rotate(0) translateX(0); }
-  20% { transform: rotate(-14deg) translateX(-2px); }
-  35% { transform: rotate(-14deg) translateX(-2px); }
-  60% { transform: rotate(14deg) translateX(2px); }
-  75% { transform: rotate(14deg) translateX(2px); }
-}
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: #b1b4a6; animation: nearyTyping 1.2s infinite ease-in-out; }
 .typing i:nth-of-type(2) { animation-delay: .15s; }
 .typing i:nth-of-type(3) { animation-delay: .3s; }
 @keyframes nearyTyping { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .typing i, .typing .thinkingLine, .lookingAround { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .typing i, .typing .thinkingLine { animation: none; } }
 
-.quickReplies { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 40px; }
+.quickReplies { display: flex; flex-wrap: wrap; gap: 8px; margin-left: var(--neary-reply-indent); }
 .quickReplies button, .reopenButton {
   display: inline-flex;
   align-items: center;
@@ -134,9 +127,9 @@
   transition: border-color .2s, background .2s;
 }
 .quickReplies button:hover, .reopenButton:hover { border-color: #c4cba2; background: #c4cba214; }
-.reopenButton { align-self: flex-start; margin-left: 40px; border-color: #c4cba2; color: #c4cba2; }
+.reopenButton { align-self: flex-start; margin-left: var(--neary-reply-indent); border-color: #c4cba2; color: #c4cba2; }
 
-.inlineCard { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-left: 40px; padding: 16px 18px; border: 1px solid var(--near-line); border-radius: 12px; background: #1b1e18; }
+.inlineCard { margin-left: var(--neary-reply-indent); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 18px; border: 1px solid var(--near-line); border-radius: 12px; background: #1b1e18; }
 .inlineCard p { margin: 0; color: #d0d1c6; font-size: 13px; line-height: 1.6; }
 
 .composer {
@@ -174,7 +167,6 @@
   .chatHeader, .messages { padding-inline: 14px; }
   .composer { margin: 0 10px 10px; }
   .composer textarea { font-size: 16px; } /* 16px 미만이면 아이폰이 화면을 확대해 버린다 */
-  .quickReplies, .reopenButton, .inlineCard { margin-left: 0; }
   .composerFooter small { display: none; }
 }
 
@@ -204,8 +196,9 @@
   pointer-events: none;
   animation: tripNoticeIn .35s cubic-bezier(.22, 1, .36, 1), tripNoticeOut .3s 2.2s forwards;
 }
-.tripNotice .avatar { animation: nearyNod .7s ease-in-out; }
+/* 메시지마다 캐릭터를 둘 수 없어(WebGL 화면 수 제한) 작은 확인 표시가 대신 끄덕인다 */
+.tripNoticeMark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #dfe5b8; color: #171914; animation: nearyNod .7s ease-in-out; }
 @keyframes tripNoticeIn { from { opacity: 0; transform: translate(-50%, 10px); } }
 @keyframes tripNoticeOut { to { opacity: 0; transform: translate(-50%, 6px); } }
 @keyframes nearyNod { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) rotate(-8deg); } 60% { transform: translateY(1px) rotate(6deg); } }
-@media (prefers-reduced-motion: reduce) { .tripNotice, .tripNotice .avatar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tripNotice, .tripNoticeMark { animation: none; } }

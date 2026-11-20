@@ -56,9 +56,12 @@
 .timeline strong { font-size: 15px; font-weight: 500; }
 .timeline small { color: #9da08f; font-size: 12px; }
 
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 28px 20px; border-top: 1px solid var(--near-line); }
-.savedState, .savedLink { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 999px; font-size: 14px; }
-.savedState { background: #e7e8df; color: #1b1d18; }
+/* 버튼 줄: 있는 버튼 수만큼 같은 너비로 나란히 */
+.actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; padding: 16px 28px 20px; border-top: 1px solid var(--near-line); }
+.actions :global(.button-primary), .savedLink { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 999px; font-size: 14px; }
+/* 정보 쪽의 저장 안내 한 줄 */
+.saveNotice { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; color: #b1b4a6; font-size: 13px; }
+.saveNoticeDone { color: var(--near-accent); font-weight: 600; }
 .savedLink { border: 1px solid #ffffff3d; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .savedLink:hover { background: #ffffff10; }
 

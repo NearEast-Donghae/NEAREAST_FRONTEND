@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Check, ImagePlus, Pencil, Trash2, X } from "lucide-react";
+import { SavedSectionHeading } from "./saved-section-heading";
 import s from "./journal.module.css";
 
 export type PersonalPhoto = { src: string; name: string; id?: string };
@@ -97,30 +98,27 @@ export function PersonalPhotos({
 
   return (
     <section
-      className={s.personalPhotos}
+      className={`${s.savedSection} ${s.personalPhotos}`}
       aria-labelledby="personal-photos-title"
     >
-      <div className={s.personalHeading}>
-        <div>
-          <span className="eyebrow">MY CAMERA ROLL</span>
-          <h2 id="personal-photos-title">내가 찍은 사진</h2>
-          <p>
-            내 계정에 비공개로 저장됩니다. 결측 정보 분석을 위해 사진이 외부
-            AI로 전송될 수 있어요.
-          </p>
-        </div>
-        <label className="button-primary">
-          <ImagePlus size={16} aria-hidden="true" /> 사진 추가
-          <input
-            type="file"
-            className="sr-only"
-            accept={formats.join(",")}
-            aria-describedby="personal-photo-formats"
-            disabled={checking || photos.length >= maxPhotos}
-            onChange={add}
-          />
-        </label>
-      </div>
+      <SavedSectionHeading
+        titleId="personal-photos-title"
+        title="내가 찍은 사진"
+        description="내 계정에 비공개로 저장됩니다. 결측 정보 분석을 위해 사진이 외부 AI로 전송될 수 있어요."
+        action={
+          <label className="button-primary">
+            <ImagePlus size={16} aria-hidden="true" /> 사진 추가
+            <input
+              type="file"
+              className="sr-only"
+              accept={formats.join(",")}
+              aria-describedby="personal-photo-formats"
+              disabled={checking || photos.length >= maxPhotos}
+              onChange={add}
+            />
+          </label>
+        }
+      />
       <small id="personal-photo-formats">
         JPG, PNG, WebP · 장당 5MB 이하 · 최대 {maxPhotos}장
       </small>

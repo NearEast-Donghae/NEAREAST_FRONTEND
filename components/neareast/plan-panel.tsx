@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Check, Navigation, X } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Navigation, X } from "lucide-react";
 import type { Place } from "@/lib/neareast-api";
 import { planChanges, type PlanDayView, type PlanLegView, type PlanStopView, type PlanView } from "@/lib/api/plan-view";
 import { formatDistance, formatDuration } from "./neary-cards";
@@ -245,6 +245,8 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
           </>
         ) : (
           <>
+            {/* 확정이 곧 저장이라는 것을 누르기 전에 알린다 */}
+            <p className={s.saveNote}><Bookmark size={14} aria-hidden="true" /> {kind === "revision" ? "바꾸면 보관함의 일정이 이 수정안으로 바뀌어요" : "확정하면 보관함에 저장돼요"}</p>
             <label className={s.consent}>
               <input type="checkbox" checked={accepted} onChange={(event) => onAcceptedChange(event.target.checked)} />
               예상 이동 시간과 날씨·출입·주차 등 미확인 조건을 확인했어요.

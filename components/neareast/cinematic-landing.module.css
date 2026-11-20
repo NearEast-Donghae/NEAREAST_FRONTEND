@@ -4,8 +4,8 @@
 .masthead { display: flex; align-items: center; gap: 13px; font-size: 12px; letter-spacing: .12em; }
 /* 로그인 버튼(로그인 후에는 프로필 메뉴)을 오른쪽 끝으로 보낸다 */
 .masthead > :last-child { margin-left: auto; }
-.account { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 10px; border: 1px solid #ffffff90; border-radius: 3px; background: #14222bc9; color: inherit; font-size: 11px; letter-spacing: 0; white-space: nowrap; cursor: pointer; }
-.account:hover { background: #14222b; }
+.account { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 10px; border: 1px solid #ffffff90; border-radius: 3px; background: transparent; color: inherit; font-size: 11px; letter-spacing: 0; white-space: nowrap; cursor: pointer; }
+.account:hover { background: #ffffff1a; }
 .copy { margin: clamp(28px,10vh,115px) 2.4vw auto; text-shadow: 0 2px 20px #10182045; }
 .copy h1 { margin: 0 0 0 -.045em; font: 400 clamp(50px,12.3vw,196px)/.99 Georgia,'Times New Roman',serif; letter-spacing: -.045em; }
 .start { display: flex; align-items: center; justify-content: space-between; align-self: center; width: min(290px,78vw); padding: 0 25px; min-height: 54px; margin-bottom: clamp(16px,4vh,45px); border: 1px solid #ffffff75; border-radius: 100px; background: #1a252e42; color: inherit; backdrop-filter: blur(14px); font-size: 15px; letter-spacing: .04em; cursor: pointer; transition: background .2s; }
@@ -18,6 +18,11 @@
 .signupStart { border-color: #f3f2e9; background: #f3f2e9; color: #171914; font-weight: 600; }
 .signupStart:hover { background: #ffffff; }
 @media(max-width:480px){ .startActions { flex-direction: column; margin-bottom: 25px; } }
+/* 스마트폰: NEAREAST 제목을 아래 버튼처럼 가운데에 두고, 화면 위쪽에 배치한다 */
+@media(max-width:760px){
+  .copy { align-self: center; margin: clamp(56px,14vh,120px) 0 auto; text-align: center; }
+  .copy h1 { margin: 0; font-size: clamp(44px,15vw,96px); }
+}
 
 /* 첫 화면: 사진이 천천히 밝아지고 제목 → 버튼 순으로 떠오른다 */
 .photo { animation: landingPhotoEnter 1.4s ease-out both; }

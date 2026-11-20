@@ -304,7 +304,8 @@ export function NeareastApp() {
             onLogout={() => void mutate("logout", logout)}
             onOpenMyPage={openMyPage}
           />
-          {loading && (
+          {/* 사진 탐색은 갤러리 자리에 직접 불러오는 중이라고 알리므로, 여기서는 다른 탭에만 보인다 */}
+          {loading && section !== "explore" && (
             <p role="status" className="page-shell">
               동해의 사진을 불러오고 있어요…
             </p>
@@ -337,6 +338,7 @@ export function NeareastApp() {
               onToggleSave={save}
               onToggleTrip={add}
               onCredits={() => setCredits(true)}
+              isLoading={loading}
             />
           )}
           {section === "map" && (

@@ -109,6 +109,19 @@
   margin-bottom: 16px;
 }
 .galleryTools :global(.filter-row) { width: auto; }
+/* 나의 장면 올리기: 모든 화면에서 정렬 버튼 줄의 오른쪽 끝 */
+.uploadButton { margin-left: auto; white-space: nowrap; }
+@media (max-width: 760px) {
+  .galleryTools { flex-wrap: nowrap; }
+  .galleryTools :global(.filter-row) { flex-wrap: nowrap; }
+  .galleryTools :global(.filter-chip) { white-space: nowrap; }
+}
+/* 아주 좁은 폰(360px 이하): 정렬 버튼 두 개와 올리기 버튼이 한 줄에 들어가도록 안쪽 여백을 줄인다 */
+@media (max-width: 360px) {
+  .galleryTools :global(.filter-chip) { padding: 0 10px; }
+  .uploadButton { padding: 0 12px; gap: 6px; }
+  .uploadButton svg { display: none; }
+}
 
 /* 검색어 아래 칩: 검색·고른 칩에 따라 지금 결과에서 더 좁혀 갈 수 있는 태그·장소가 썸네일과 함께 나온다 */
 .searchBlock { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
@@ -143,17 +156,13 @@
 .refineChip:hover { border-color: var(--near-accent); }
 .refineChip[aria-pressed="true"] { border-color: var(--near-accent); background: var(--near-accent); color: #171914; font-weight: 600; }
 .refineThumbnail { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
-.refineCount { color: #8f9285; font-size: 10px; font-variant-numeric: tabular-nums; }
+.refineCount { color: #8f9285; font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* 카드 등장: 화면에 처음 들어오면 아래에서 살짝 떠오르며 나타난다 (explore-view.tsx의 useRevealOnScroll이 data-revealed를 붙인다).
    animation-fill-mode를 backwards로 두어, 끝난 뒤에는 마우스를 올렸을 때의 들어 올림(transform)이 막히지 않게 한다 */
-.masonry article:global(.photo-card):not([data-revealed]),
-.rankedColumn article:global(.photo-card):not([data-revealed]) {
-  opacity: 0;
-}
 .masonry article:global(.photo-card)[data-revealed],
 .rankedColumn article:global(.photo-card)[data-revealed] {
-  animation: cardReveal .65s cubic-bezier(.22, 1, .36, 1) var(--reveal-delay, 0ms) backwards;
+  animation: cardReveal .45s cubic-bezier(.22, 1, .36, 1) var(--reveal-delay, 0ms) backwards;
 }
 /* 처음부터 화면에 있던 카드(정렬·칩을 바꾼 직후 포함)는 움직임 없이 바로 보인다 */
 .masonry article:global(.photo-card)[data-revealed="instant"],
@@ -248,18 +257,20 @@
 .accountTastes :global(.taste-image) { width: 100%; height: clamp(60px, 13vh, 108px); }
 .accountTastes :global(.taste-card-bottom) { width: 100%; min-height: 54px; padding: 8px; }
 .accountTastes :global(.taste-card-bottom em) { color: #bcbeae; font-size: 10px; }
-.personalPhotos { padding-block: 22px 14px; }
-.personalHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
-.personalHeading h2 { margin-block: 5px; font-size: clamp(20px, 4vw, 29px); font-weight: 400; }
-.personalHeading p, .personalPhotos > small, .personalPhotos > p { font-size: 12px; color: var(--near-muted); }
+/* 보관함 칸(내가 찍은 사진·여행 계획) 공통: 머리줄은 saved-section-heading.tsx */
+.savedSection { padding-block: 22px 14px; }
+.savedSectionHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.savedSectionHeading + :global(.saved-trip-grid) { margin-top: 18px; }
+.savedSectionHeading h2 { margin-block: 5px; font-size: clamp(20px, 4vw, 29px); font-weight: 400; }
+.savedSectionHeading p, .personalPhotos > small, .personalPhotos > p { font-size: 12px; color: var(--near-muted); }
 .personalPhotos > small { display: block; margin-block: 9px 3px; }
 .personalPhotos > p[role="alert"] { color: #ffc4bd; }
-.personalHeading label { position: relative; }
-.personalHeading label:has(input:focus-visible) { outline: 2px solid var(--near-accent); outline-offset: 4px; }
-.personalHeading label:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.savedSectionHeading label { position: relative; }
+.savedSectionHeading label:has(input:focus-visible) { outline: 2px solid var(--near-accent); outline-offset: 4px; }
+.savedSectionHeading label:has(input:disabled) { opacity: .55; cursor: not-allowed; }
 .personalPhotos :global(div.saved-photo-image) { cursor: default; }
 .personalPhotos :global(div.saved-photo-image img) { object-fit: contain; transform: none; }
-.personalPhotos :global(.saved-empty) { min-height: 210px; border-bottom: 0; }
+.savedSection :global(.saved-empty) { min-height: 210px; border-bottom: 0; }
 /* 내가 찍은 사진: 이름 옆 버튼 묶음과 이름 편집 칸. globals.css의 .saved-photo-copy > div는 세로 배치라 가로로 되돌린다 */
 .personalPhotos :global(.saved-photo-copy) > div.photoActions { flex: none; flex-direction: row; gap: 6px; }
 .renameForm { gap: 6px; }
@@ -286,7 +297,7 @@
 }
 @media (max-width: 560px) {
   .index {
-    font-size: 8px;
+    font-size: 11px;
   }
   .masonry {
     column-gap: 8px;
@@ -300,7 +311,7 @@
   .masonry :global(.photo-card-copy strong),
   .rankedColumn :global(.photo-card-copy strong) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .masonry :global(.photo-add-button:not(.is-selected)),
-  .rankedColumn :global(.photo-add-button:not(.is-selected)) { right: 7px; bottom: 7px; width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  .rankedColumn :global(.photo-add-button:not(.is-selected)) { right: 7px; bottom: 7px; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .masonry :global(.photo-add-button:not(.is-selected) span),
   .rankedColumn :global(.photo-add-button:not(.is-selected) span) { display: none; }
   .stop {
@@ -314,5 +325,5 @@
 .uploadDialog .accountDescription { margin: 0; font-size: 13px; }
 .accountSubmit { width: 100%; min-height: 50px; margin-top: 8px; font-size: 13px; }
 .uploadDialog .accountSwitch { margin: 4px 0 0; text-align: center; font-size: 12px; }
-.accountSwitch button { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--near-accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.accountSwitch button { margin-left: 8px; padding: 10px 4px; min-height: 40px; border: 0; background: none; color: var(--near-accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .uploadForm input::placeholder { color: #7f8276; }
