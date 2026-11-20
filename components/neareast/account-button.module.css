@@ -1,0 +1,49 @@
+.profile { position: relative; display: inline-flex; justify-self: end; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--near-accent, #c4c7ae);
+  color: #171914;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.nickname { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid #ffffff30;
+  border-radius: 6px;
+  background: #1a1d19;
+  box-shadow: 0 12px 30px #00000066;
+}
+.menuNickname { margin: 0; padding: 8px 10px; border-bottom: 1px solid #ffffff1f; color: #cecec3; font-size: 12px; }
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ecebe2;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.menuItem:hover, .menuItem:focus-visible { background: #ffffff14; }
+@media (max-width: 480px) { .nickname { display: none; } }
+
+/* 프로필 메뉴는 버튼 아래에서 살짝 내려오며 열린다 */
+.menu { transform-origin: top right; animation: profileMenuEnter .22s cubic-bezier(.22, 1, .36, 1); }
+@keyframes profileMenuEnter { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUp, Plus, Sparkles } from "lucide-react";
 import type { Photo } from "@/lib/neareast-data";
 import type { TripPlan } from "@/lib/neareast-trip";
 import {
@@ -10,11 +10,13 @@ import {
   type ApiPlan,
   type Job,
   type Proposal,
-  type PlanStop,
 } from "@/lib/neareast-api";
 import s from "./nearie.module.css";
+import { ItineraryPopup } from "./itinerary-popup";
+import { toItinerary } from "@/lib/api/itinerary-api";
+import { newTrip } from "@/lib/neareast-trip";
 
-type Turn = { user: string; answer: string };
+type Turn = { user: string; answer: string; userSentAt?: string; answeredAt?: string };
 const missingLabels: Record<string, string> = {
   startsAt: "출발 날짜와 시간",
   endsAt: "종료 날짜와 시간",
@@ -36,7 +38,9 @@ export function NearieChat({
   saved,
   photos,
   userId,
+  onOpenSaved,
 }: {
+  onOpenSaved: () => void;
   trip: TripPlan;
   apply: (trip: TripPlan) => void;
   preferred: string[];
@@ -54,8 +58,11 @@ export function NearieChat({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
+  const [isItineraryOpen, setIsItineraryOpen] = useState(false);
+  const [activeRequest, setActiveRequest] = useState("");
   const transcript = useRef<HTMLDivElement>(null),
     alive = useRef(true);
+  const requestStartedAt = useRef<string | undefined>(undefined);
   const historyKey = `neareast-history:${userId}`,
     jobKey = `neareast-job:${userId}`;
   useEffect(() => {
@@ -83,7 +90,7 @@ export function NearieChat({
   function answer(user: string, response: string) {
     if (!alive.current) return;
     setHistory((current) => {
-      const next = [...current.slice(-9), { user, answer: response }];
+      const next = [...current.slice(-9), { user, answer: response, userSentAt: requestStartedAt.current, answeredAt: new Date().toISOString() }];
       sessionStorage.setItem(historyKey, JSON.stringify(next));
       return next;
     });
@@ -114,6 +121,7 @@ export function NearieChat({
           );
         } else {
           setPending({ id: job.id, result: job.result });
+          setIsItineraryOpen(true);
           setAccepted(false);
           answer(
             userText,
@@ -136,6 +144,8 @@ export function NearieChat({
     setBusy(true);
     setError("");
     setText("");
+    setActiveRequest(userText);
+    requestStartedAt.current = new Date().toISOString();
     setPending(null);
     try {
       const clientRequestId = crypto.randomUUID();
@@ -181,7 +191,7 @@ export function NearieChat({
         error instanceof Error ? error.message : "요청을 처리하지 못했어요.",
       );
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) { setBusy(false); setActiveRequest(""); }
     }
   }
   async function confirm() {
@@ -216,195 +226,103 @@ export function NearieChat({
         "내일 10시부터 17시까지 묵호역 출발·도착, 자차로 바다 출사 한 곳 추천해줘",
         "내일 10시부터 17시까지 동해역 출발·도착, 대중교통으로 담은 장소를 여행할게",
       ];
+  const itinerary = toItinerary(pending?.result, trip.serverPlan, photos);
+  function startNewConversation() {
+    setHistory([]);
+    setPending(null);
+    setError("");
+    setIsItineraryOpen(false);
+    sessionStorage.removeItem(historyKey);
+    sessionStorage.removeItem(jobKey);
+    apply(newTrip());
+  }
   return (
-    <>
-      <section className={s.card} aria-label="Neary와 여행 대화">
-        <header>
-          <span className={s.orb}>
-            <Sparkles size={20} />
-          </span>
-          <div>
-            <h1>Neary</h1>
-            <small>TRAVEL PLANNER</small>
-          </div>
-        </header>
-        {!history.length && (
-          <>
-            <h2>
-              어떤 동해 여행을
-              <br />
-              계획해 볼까요?
-            </h2>
-            <p>
-              여행 날짜·시작과 종료 시간·이동 방법, 원하는 풍경을 알려 주세요.
-            </p>
-          </>
-        )}
-        <div
-          ref={transcript}
-          className={s.transcript}
-          role="log"
-          aria-label="대화 기록"
-        >
-          {history.map((turn, index) => (
-            <div className={s.turn} key={index}>
-              <small>나</small>
-              <p>{turn.user}</p>
-              <small>Neary</small>
-              <p>{turn.answer}</p>
-            </div>
-          ))}
+    <section className={s.chat} aria-label="Neary와 여행 대화">
+      <header className={s.chatHeader}>
+        <NearyAvatar size="large" />
+        <div><h1>Neary</h1><p>취향에서 일정까지, 하나의 대화로</p></div>
+        <button type="button" className={s.newChatButton} aria-label="새 대화 시작" onClick={startNewConversation} disabled={busy}>
+          <Plus size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <div ref={transcript} className={s.messages} role="log" aria-label="대화 기록" tabIndex={0}>
+        <MessageBubble message={{id:"welcome", author:"neary", text:"보고 싶은 장면과 여행 날짜, 이동 방법을 알려 주세요. 담아 둔 장소를 포함해 출사 일정을 제안할게요."}} hideTime />
+        {trip.photoIds.length > 0 && <div className={s.inlineCard}><p>담아 둔 장소: {[...new Set(photos.filter((photo) => trip.photoIds.includes(photo.id)).map((photo) => photo.location))].join(" · ")}</p></div>}
+        {history.flatMap((turn, index) => [
+          <MessageBubble key={`user-${index}`} message={{id:`user-${index}`,author:"user",text:turn.user,sentAt:turn.userSentAt ? new Date(turn.userSentAt) : undefined}} hideTime={!turn.userSentAt} />,
+          <MessageBubble key={`neary-${index}`} message={{id:`neary-${index}`,author:"neary",text:turn.answer,sentAt:turn.answeredAt ? new Date(turn.answeredAt) : undefined}} hideTime={!turn.answeredAt} />,
+        ])}
+        {busy && activeRequest && <MessageBubble message={{id:"active",author:"user",text:activeRequest}} hideTime />}
+        {busy && <TypingIndicator label="장소와 이동 경로를 확인하고 있어요" />}
+        {error && <div role="alert" className={s.inlineCard}><p>{error}</p></div>}
+        {itinerary && !isItineraryOpen && !busy && <button type="button" className={s.reopenButton} onClick={() => setIsItineraryOpen(true)}>
+          {pending ? "제안된 일정 확인하기" : "저장된 일정 다시 보기"} <ArrowRight size={14} aria-hidden="true" />
+        </button>}
+        {!busy && <div className={s.quickReplies} aria-label="추천 질문">
+          {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => void send(prompt)}>{prompt} <ArrowRight size={14} aria-hidden="true" /></button>)}
+        </div>}
+      </div>
+      <form className={s.composer} onSubmit={(event) => {event.preventDefault(); void send(text);}}>
+        <textarea aria-label="Neary에게 여행 요청" placeholder="어떤 장면을 보고 싶은지, 편하게 이야기해 주세요."
+          value={text} maxLength={1000} rows={2} onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+            event.preventDefault(); void send(text);
+          }} />
+        <div className={s.composerFooter}>
+          <small>AI 답변은 틀릴 수 있어요 · 열차 시간과 경로는 출발 전에 한 번 더 확인해 주세요</small>
+          <button type="submit" disabled={!text.trim() || busy} aria-label="메시지 보내기"><ArrowUp size={18} aria-hidden="true" /></button>
         </div>
-        {busy && (
-          <p role="status">
-            장소와 이동 경로를 확인하고 있어요. 잠시 기다려 주세요…
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {pending && (
-          <>
-            <p>{pending.result.notice}</p>
-            {pending.result.assumptions?.map((item, index) => (
-              <p key={index}>{item}</p>
-            ))}
-            <label className="integration-consent">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
-              />
-              예상 이동 시간과 날씨·출입·주차 등 미확인 조건을 확인했어요.
-            </label>
-            <div className={s.choices}>
-              <button
-                className="button-primary"
-                disabled={!accepted || busy}
-                onClick={confirm}
-              >
-                이 일정으로 할게
-              </button>
-              <button
-                className="button-quiet"
-                disabled={busy}
-                onClick={() => {
-                  setPending(null);
-                  sessionStorage.removeItem(jobKey);
-                }}
-              >
-                제안 취소
-              </button>
-            </div>
-          </>
-        )}
-        <div className={s.choices}>
-          {prompts.map((prompt) => (
-            <button
-              key={prompt}
-              disabled={busy}
-              onClick={() => void send(prompt)}
-            >
-              {prompt} ↗
-            </button>
-          ))}
-          {trip.id && !pending && (
-            <button onClick={onSave} disabled={saved}>
-              {saved ? "보관함에 저장됨" : "저장 상태 확인"}
-            </button>
-          )}
-        </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(text);
-          }}
-        >
-          <input
-            aria-label="Neary에게 여행 요청"
-            placeholder="날짜와 이동 방법, 원하는 장면을 알려 주세요"
-            value={text}
-            maxLength={1000}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && event.nativeEvent.isComposing)
-                event.preventDefault();
-            }}
-          />
-          <button disabled={busy || !text.trim()} aria-label="메시지 보내기">
-            <ArrowUp size={19} />
-          </button>
-        </form>
-        <small>
-          AI 일정 제안 · 교통 API 예상 시간 기준 · 정확한 열차 시각은 별도 확인
-        </small>
-      </section>
-      <PlanSummary trip={trip} proposal={pending?.result} photos={photos} />
-    </>
+      </form>
+      {itinerary && isItineraryOpen && <ItineraryPopup itinerary={itinerary} photos={photos}
+        onClose={() => setIsItineraryOpen(false)} onOpenSaved={onOpenSaved}
+        isSaved={!pending && saved} notice={pending?.result.notice} assumptions={pending?.result.assumptions}
+        accepted={accepted} onAcceptedChange={setAccepted} busy={busy} error={error}
+        onConfirm={pending ? () => void confirm() : undefined} />}
+    </section>
   );
 }
-function PlanSummary({
-  trip,
-  proposal,
-  photos,
-}: {
-  trip: TripPlan;
-  proposal?: Proposal;
-  photos: Photo[];
-}) {
-  const startsAt = proposal?.conditions?.startsAt ?? trip.serverPlan?.startsAt;
-  const travelDate =
-    typeof startsAt === "string"
-      ? new Date(startsAt).toLocaleDateString("ko-KR", {
-          timeZone: "Asia/Seoul",
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        })
-      : trip.date;
-  const stops: PlanStop[] =
-    proposal?.days?.flatMap((day) => day.stops ?? []) ??
-    trip.serverPlan?.stops ??
-    [];
-  const labels = stops.length
-    ? stops.map((stop) => ({
-        name: stop.name ?? stop.placeSnapshot?.name ?? stop.placeId,
-        time: new Date(stop.arrivalAt).toLocaleTimeString("ko-KR", {
-          timeZone: "Asia/Seoul",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      }))
-    : photos
-        .filter((photo) => trip.photoIds.includes(photo.id))
-        .map((photo) => ({ name: photo.location, time: "" }));
+type ChatMessage = { id: string; author: "user" | "neary"; text: string; sentAt?: Date; isError?: boolean };
+function formatSentTime(sentAt?: Date) { return sentAt?.toLocaleTimeString("ko-KR", {hour:"numeric",minute:"2-digit"}) ?? ""; }
+function NearyAvatar({ size = "small" }: { size?: "small" | "large" }) {
+  const isLarge = size === "large";
+
   return (
-    <aside className={s.summary} aria-labelledby="neary-plan-summary">
-      <div className={s.summaryHeading}>
-        <h2 id="neary-plan-summary">일정 요약</h2>
-        <span>
-          {proposal ? "확정 전 제안" : trip.id ? "저장된 일정" : "담아 둔 장소"}
-        </span>
+    <span className={`${s.avatar} ${isLarge ? s.avatarLarge : ""}`} aria-hidden="true">
+      <Sparkles size={isLarge ? 18 : 15} />
+    </span>
+  );
+}
+
+function MessageBubble({ message, hideTime = false }: { message: ChatMessage; hideTime?: boolean }) {
+  const isUser = message.author === "user";
+
+  return (
+    <div className={`${s.messageRow} ${isUser ? s.userRow : s.nearyRow}`}>
+      {!isUser && <NearyAvatar />}
+      <div className={s.messageBody}>
+        {!isUser && <span className={s.author}>NEARY</span>}
+        <p className={`${s.bubble} ${message.isError ? s.errorBubble : ""}`}>
+          <span className="sr-only">{isUser ? "나: " : "Neary: "}</span>
+          {message.text}
+        </p>
+        {!hideTime && <time className={s.time}>{formatSentTime(message.sentAt)}</time>}
       </div>
-      {labels.length ? (
-        <>
-          <p>{proposal?.title ?? trip.title}</p>
-          {travelDate && <p>{travelDate}</p>}
-          <ol>
-            {labels.map((stop, index) => (
-              <li key={index}>
-                <span>{stop.time}</span>
-                {stop.name}
-              </li>
-            ))}
-          </ol>
-          {proposal?.totalTravelSeconds !== undefined && (
-            <p className={s.summaryTotal}>
-              예상 이동 {Math.round(proposal.totalTravelSeconds / 60)}분
-            </p>
-          )}
-        </>
-      ) : (
-        <p>사진을 담거나 여행을 요청하면 일정이 여기에 표시돼요.</p>
-      )}
-    </aside>
+    </div>
+  );
+}
+
+function TypingIndicator({ label }: { label: string }) {
+  return (
+    <div className={`${s.messageRow} ${s.nearyRow}`} role="status">
+      <NearyAvatar />
+      <div className={s.messageBody}>
+        <span className={s.author}>NEARY</span>
+        <div className={`${s.bubble} ${s.typing}`}>
+          <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+          <span>{label}</span>
+        </div>
+      </div>
+    </div>
   );
 }

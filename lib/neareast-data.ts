@@ -1,7 +1,7 @@
 import creditsJson from "@/public/neareast/credits.json"
 
 export type PhotoCategory = "바다" | "철도" | "마을" | "겨울"
-export type SectionId = "explore" | "map" | "planner" | "saved"
+export type SectionId = "explore" | "map" | "planner" | "saved" | "mypage"
 
 export type PhotoCredit = {
   id: string
@@ -18,8 +18,12 @@ export type PhotoCredit = {
 
 export type Photo = PhotoCredit & {
   placeId?: string
+  routeCoordinatesAvailable?: boolean
   apiLikeCount?: number
   publicationStatus?: string
+  captureTimeLabel?: string
+  estimatedTimeLabel?: string
+  descriptionIsEstimated?: boolean
   displayTitle: string
   category: PhotoCategory
   location: string
@@ -184,6 +188,8 @@ export const photos: Photo[] = credits.flatMap((credit) => {
 export const categories = ["전체", "바다", "철도", "마을", "겨울"] as const
 export const tasteChoices = ["바다", "철도", "마을", "겨울"] as const
 export const dateForPhoto = (value: string) => {
+  if (/^\d{4}$/.test(value)) return `${value}년 · 월·일 정보 미제공`
+  if (/^\d{4}-\d{2}$/.test(value)) return `${value.slice(0, 4)}년 ${Number(value.slice(5))}월 · 일 정보 미제공`
   if (/^\d{4}00$/.test(value)) return `${value.slice(0, 4)}년 · 월 정보 미제공`
   if (/^\d{6}$/.test(value)) return `${value.slice(0, 4)}년 ${Number(value.slice(4))}월`
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {

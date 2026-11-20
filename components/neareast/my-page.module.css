@@ -1,0 +1,61 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+  padding-block: clamp(28px, 6vh, 64px);
+  color: var(--near-ink);
+}
+.pageHeader { margin-bottom: 12px; }
+.pageHeader h1 { margin: 10px 0 6px; font: 400 clamp(26px, 3.4vw, 38px)/1.25 "Noto Serif KR", serif; }
+.pageHeader p { color: #b1b4a6; font-size: 13px; }
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid var(--near-line);
+  border-radius: 12px;
+  background: #1a1d17;
+}
+.sectionHeading h2 { font-size: 16px; font-weight: 600; }
+.sectionHeading p { margin-top: 4px; color: #b1b4a6; font-size: 12px; line-height: 1.6; }
+
+.form { display: grid; gap: 14px; width: 100%; }
+.form > button { justify-self: start; }
+.readOnly { display: grid; gap: 6px; font-size: 13px; }
+.readOnly strong { padding: 10px 12px; border: 1px dashed #ffffff2e; border-radius: 4px; color: #b1b4a6; font-weight: 400; }
+
+.success { color: #a9d7a3; font-size: 12px; }
+.error { color: #ffc4bd; font-size: 12px; }
+
+.dangerSection { border-color: #ff9c8f40; }
+.dangerButton {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #ff9c8f;
+  border-radius: 2px;
+  background: transparent;
+  color: #ffc4bd;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dangerButton:hover:not(:disabled) { background: #ff9c8f1a; }
+.dangerButton:disabled { opacity: .4; cursor: not-allowed; }
+
+.dialog {
+  width: min(440px, calc(100vw - 30px));
+  margin: auto;
+  padding: 26px;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  background: #1a1d19;
+  color: var(--near-ink);
+}
+.dialog::backdrop { background: #10120cc9; }
+.dialog h2 { margin-bottom: 8px; font: 400 22px/1.4 "Noto Serif KR", serif; }
+.dialog > p { margin-bottom: 18px; color: #cecec3; font-size: 13px; line-height: 1.6; }
+.dialogActions { display: flex; justify-content: flex-end; gap: 8px; }

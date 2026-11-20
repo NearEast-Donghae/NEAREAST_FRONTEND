@@ -146,16 +146,16 @@
   margin-bottom: 16px;
 }
 .galleryTools :global(.filter-row) { width: auto; }
-.ranked {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 16px;
-}
-.ranked article:nth-child(n) {
-  aspect-ratio: 1.05;
-  grid-column: auto;
-  margin: 0;
-}
+/* 좋아요 순: .masonry와 같은 모양을 열(column)별로 직접 쌓아 만든다 */
+.rankedColumns { display: flex; align-items: flex-start; gap: 16px; }
+.rankedColumn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.rankedColumn article { width: 100%; height: auto; margin: 0; aspect-ratio: 1.05; border-radius: 4px; }
+.rankedColumn img { filter: none; }
+.rankedColumn :global(.photo-caption),
+.rankedColumn :global(.photo-open-label) { display: none; }
+.shapeTall article { aspect-ratio: 0.81; }
+.shapeWide article { aspect-ratio: 1.22; }
+.shapeSquare article { aspect-ratio: 1.05; }
 .uploadDialog {
   position: fixed;
   margin: auto;
@@ -201,10 +201,7 @@
   font-size: 13px;
 }
 .uploadPreview img { width: 100%; height: 100%; object-fit: contain; }
-.accountModes, .accountActions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px; }
-.accountModes button { flex: 1 1 100px; justify-content: center; }
-.accountModes button[aria-pressed="true"] { color: var(--near-ink); border-color: var(--near-accent); background: #c4c7ae13; }
-.accountActions { justify-content: flex-end; margin-bottom: 0; }
+.accountActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .accountTastes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
 .accountTastes :global(.taste-image) { width: 100%; height: clamp(60px, 13vh, 108px); }
 .accountTastes :global(.taste-card-bottom) { width: 100%; min-height: 54px; padding: 8px; }
@@ -222,7 +219,6 @@
 .personalPhotos :global(div.saved-photo-image img) { object-fit: contain; transform: none; }
 .personalPhotos :global(.saved-empty) { min-height: 210px; border-bottom: 0; }
 @media (max-width: 950px) {
-  .ranked { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .masonry {
     columns: 2;
   }
@@ -239,7 +235,9 @@
   .masonry {
     column-gap: 8px;
   }
-  .masonry article {
+  .rankedColumns { gap: 8px; }
+  .masonry article,
+  .rankedColumn article {
     min-height: 205px;
   }
   .stop {
@@ -250,3 +248,8 @@
     height: 58px;
   }
 }
+.uploadDialog .accountDescription { margin: 0; font-size: 13px; }
+.accountSubmit { width: 100%; min-height: 50px; margin-top: 8px; font-size: 13px; }
+.uploadDialog .accountSwitch { margin: 4px 0 0; text-align: center; font-size: 12px; }
+.accountSwitch button { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--near-accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.uploadForm input::placeholder { color: #7f8276; }

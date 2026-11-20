@@ -1,0 +1,37 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - 76px);
+  padding-block: 40px;
+  color: var(--near-ink);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(520px, 100%);
+  padding: clamp(28px, 5vw, 44px);
+  border: 1px solid var(--near-line);
+  border-radius: 16px;
+  background: #1a1d17;
+  text-align: center;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: #c4c7ae1f;
+  color: var(--near-accent);
+}
+.card h1 { font: 400 clamp(22px, 3vw, 28px)/1.4 "Noto Serif KR", serif; word-break: keep-all; }
+.card p { color: #b1b4a6; font-size: 13px; line-height: 1.7; word-break: keep-all; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.actions button { min-width: 150px; border-radius: 999px; }
+
+@media (max-width: 760px) {
+  .page { min-height: calc(100dvh - 190px); }
+}

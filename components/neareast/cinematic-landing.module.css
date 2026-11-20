@@ -15,3 +15,16 @@
 .credit { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10px; text-shadow: 0 1px 6px #111; }
 .credit span:last-child { letter-spacing: .17em; font-size: 9px; }
 @media(max-width:480px){ .copy { margin-left: 0; } .edition { font-size: 9px; } .credit { font-size: 9px; } .start { margin-bottom: 25px; } }
+.startActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-self: center; margin-bottom: clamp(16px,4vh,45px); }
+.startActions .start { margin-bottom: 0; }
+.signupStart { border-color: #f3f2e9; background: #f3f2e9; color: #171914; font-weight: 600; }
+.signupStart:hover { background: #ffffff; }
+@media(max-width:480px){ .startActions { flex-direction: column; margin-bottom: 25px; } }
+
+/* 첫 화면: 사진이 천천히 밝아지고 제목 → 버튼 순으로 떠오른다 */
+.photo { animation: landingPhotoEnter 1.4s ease-out both; }
+.copy { animation: landingRise .9s cubic-bezier(.22, 1, .36, 1) .15s both; }
+.startActions { animation: landingRise .9s cubic-bezier(.22, 1, .36, 1) .35s both; }
+@keyframes landingPhotoEnter { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@keyframes landingRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .photo, .copy, .startActions { animation: none; } }

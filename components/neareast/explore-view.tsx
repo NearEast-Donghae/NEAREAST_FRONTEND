@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { ImagePlus, MapPin, Search, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
 import {
@@ -8,7 +8,62 @@ import {
   type Photo,
   type PhotoCategory,
 } from "@/lib/neareast-data";
+import { countPhotoLikes } from "@/lib/photo-likes";
 import styles from "./journal.module.css";
+
+
+// journal.module.css의 .masonry 단 수(넓은 화면 3단, 950px 이하 2단)와 같게 맞춘다
+const WIDE_COLUMN_COUNT = 3;
+const NARROW_COLUMN_COUNT = 2;
+const NARROW_LAYOUT_QUERY = "(max-width: 950px)";
+// 전체 순서 화면(.masonry article:nth-child)과 같은 순서로 세로·가로·정사각 비율을 돌려 쓴다
+const CARD_SHAPE_CLASSES = [styles.shapeTall, styles.shapeWide, styles.shapeSquare];
+
+function useGalleryColumnCount(): number {
+  const [columnCount, setColumnCount] = useState(WIDE_COLUMN_COUNT);
+
+  useEffect(() => {
+    const narrowLayout = window.matchMedia(NARROW_LAYOUT_QUERY);
+    const updateColumnCount = () => setColumnCount(narrowLayout.matches ? NARROW_COLUMN_COUNT : WIDE_COLUMN_COUNT);
+
+    updateColumnCount();
+    narrowLayout.addEventListener("change", updateColumnCount);
+    return () => narrowLayout.removeEventListener("change", updateColumnCount);
+  }, []);
+
+  return columnCount;
+}
+
+// 순위를 왼쪽부터 한 칸씩 번갈아 담아, 1·2·3위가 첫 줄에 나란히 오게 한다
+function distributeByRank(rankedPhotos: Photo[], columnCount: number): { photo: Photo; rank: number }[][] {
+  const columns: { photo: Photo; rank: number }[][] = Array.from({ length: columnCount }, () => []);
+  rankedPhotos.forEach((photo, rank) => columns[rank % columnCount].push({ photo, rank }));
+  return columns;
+}
+
+type RankedGalleryProps = {
+  photos: Photo[];
+  renderCard: (photo: Photo, index: number) => ReactNode;
+};
+
+/** 좋아요 순: 전체 순서와 같은 들쭉날쭉한 배치를 유지하면서 순위는 왼쪽 위부터 읽히게 한다 */
+function RankedGallery({ photos: rankedPhotos, renderCard }: RankedGalleryProps) {
+  const columnCount = useGalleryColumnCount();
+
+  return (
+    <div className={styles.rankedColumns}>
+      {distributeByRank(rankedPhotos, columnCount).map((column, columnIndex) => (
+        <div key={columnIndex} className={styles.rankedColumn}>
+          {column.map(({ photo, rank }) => (
+            <div key={photo.id} className={CARD_SHAPE_CLASSES[rank % CARD_SHAPE_CLASSES.length]}>
+              {renderCard(photo, rank)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 type Props = {
   photos: Photo[];
@@ -23,7 +78,6 @@ type Props = {
   onOpenPhoto: (p: Photo) => void;
   onToggleSave: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
-  onNavigate: (s: "map" | "planner") => void;
   onCredits: () => void;
 };
 export function ExploreView({
@@ -39,7 +93,6 @@ export function ExploreView({
   onOpenPhoto,
   onToggleSave,
   onToggleTrip,
-  onNavigate,
   onCredits,
 }: Props) {
   const [filter, setFilter] = useState<string>("전체"),
@@ -47,8 +100,7 @@ export function ExploreView({
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
   const likedIds = new Set(likes);
-  const countLikes = (id: string) =>
-    photos.find((photo) => photo.id === id)?.apiLikeCount ?? 0;
+  const countLikes = (id: string) => countPhotoLikes(id, [...scenes, ...photos]);
   const filtered = [...scenes, ...photos].filter(
     (p) =>
       (filter === "전체" ||
@@ -58,8 +110,23 @@ export function ExploreView({
         .join(" ")
         .includes(query.trim()),
   );
-  if (sort === "popular")
-    filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+  if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+
+  const renderPhotoCard = (photo: Photo, index: number) => (
+    <PhotoCard
+      key={photo.id}
+      photo={photo}
+      index={index}
+      selected={selectedIds.includes(photo.id)}
+      liked={likedIds.has(photo.id)}
+      likeCount={countLikes(photo.id)}
+      onLike={() => onLike(photo.id)}
+      saved={savedIds.includes(photo.id)}
+      onOpen={onOpenPhoto}
+      onSave={onToggleSave}
+      onAdd={onToggleTrip}
+    />
+  );
 
   return (
     <main className="page-shell">
@@ -76,44 +143,15 @@ export function ExploreView({
             </h1>
             <p>마음에 드는 사진을 열고, 그 장소에서 여행을 시작하세요.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              className="button-primary"
-              onClick={() => onNavigate("planner")}
-            >
-              Neary 플래너 열기 ↗
-            </button>
-            <button className="button-quiet" onClick={() => onNavigate("map")}>
-              <MapPin size={16} /> 지도 보기
-            </button>
-          </div>
         </div>
       </header>
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">
-            <button
-              type="button"
-              className={`filter-chip ${sort === "all" ? "is-active" : ""}`}
-              aria-pressed={sort === "all"}
-              onClick={() => setSort("all")}
-            >
-              전체 순서
-            </button>
-            <button
-              type="button"
-              className={`filter-chip ${sort === "popular" ? "is-active" : ""}`}
-              aria-pressed={sort === "popular"}
-              onClick={() => setSort("popular")}
-            >
-              좋아요 순
-            </button>
+            <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
+            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
           </div>
-          <button
-            type="button"
-            className="button-primary"
-            onClick={() => guard(() => setUploadOpen(true))}
-          >
+          <button type="button" className="button-primary" onClick={() => guard(() => setUploadOpen(true))}>
             <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
           </button>
         </div>
@@ -151,25 +189,13 @@ export function ExploreView({
             {filtered.length.toString().padStart(2, "0")} 장면
           </span>
         </div>
-        <div
-          className={`${styles.masonry}${sort === "popular" ? ` ${styles.ranked}` : ""}`}
-        >
-          {filtered.map((p, i) => (
-            <PhotoCard
-              key={p.id}
-              photo={p}
-              index={i}
-              selected={selectedIds.includes(p.userScene?.placeId ?? p.id)}
-              liked={likedIds.has(p.id)}
-              likeCount={countLikes(p.id)}
-              onLike={() => onLike(p.id)}
-              saved={savedIds.includes(p.id)}
-              onOpen={onOpenPhoto}
-              onSave={onToggleSave}
-              onAdd={onToggleTrip}
-            />
-          ))}
-        </div>
+        {sort === "popular" ? (
+          <RankedGallery photos={filtered} renderCard={renderPhotoCard} />
+        ) : (
+          <div className={styles.masonry}>
+            {filtered.map((photo, index) => renderPhotoCard(photo, index))}
+          </div>
+        )}
         {!filtered.length && (
           <div className="gallery-empty">
             <strong>일치하는 장면이 없어요.</strong>
@@ -185,18 +211,12 @@ export function ExploreView({
           </div>
         )}
       </section>
-      {uploadOpen && (
-        <SceneUpload
-          photos={photos}
-          onClose={() => setUploadOpen(false)}
-          onPost={async (scene, file) => {
-            await onPost(scene, file);
-            setFilter("전체");
-            setQuery("");
-            setSort("all");
-          }}
-        />
-      )}
+      {uploadOpen && <SceneUpload photos={photos} onClose={() => setUploadOpen(false)} onPost={async (scene, file) => {
+        await onPost(scene, file);
+        setFilter("전체");
+        setQuery("");
+        setSort("all");
+      }} />}
       <footer className="site-footer">
         <span className="footer-brand">NEAREAST</span>
         <button onClick={onCredits}>사진 출처와 이용조건</button>

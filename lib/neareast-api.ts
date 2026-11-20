@@ -18,6 +18,7 @@ export type Place = {
   longitude: number | null;
   description: string | null;
   kind: string;
+  address?: string | null;
 };
 export type ApiPhoto = {
   id: string;
@@ -28,6 +29,10 @@ export type ApiPhoto = {
   photographer: string | null;
   capturedAt: string | null;
   capturedAtText: string | null;
+  capturedDate?: string | null;
+  capturedTime?: string | null;
+  capturedTimezone?: string | null;
+  aiMetadata?: { timeOfDay?: string; timeEvidence?: string; caption?: string; reviewStatus?: string };
   licenseName: string | null;
   licenseUrl: string | null;
   attribution: string | null;
@@ -59,7 +64,7 @@ export type Proposal = {
   notice?: string;
   conditions?: Record<string, unknown>;
   totalTravelSeconds?: number;
-  days?: { feasible: boolean; stops?: PlanStop[]; reasons?: string[] }[];
+  days?: { feasible: boolean; stops?: PlanStop[]; reasons?: string[]; legs?: {originId:string;destinationId:string;mode:"walk"|"train"|"car"|"transit"|"public_transit"|"unknown";durationSeconds?:number;distanceMeters?:number}[] }[];
 };
 export type Job = {
   id: string;
@@ -131,6 +136,12 @@ export async function allItems<T>(path: string): Promise<T[]> {
   }
 }
 export function mapPhoto(photo: ApiPhoto, places: Place[]): Photo {
+  const estimates = photo.aiMetadata?.reviewStatus === "rejected" ? undefined : photo.aiMetadata;
+  const timeLabels: Record<string, string> = {
+    morning: "아침", daytime: "낮", evening: "저녁", night: "밤",
+    low_sun: "해가 낮은 시간대 · 아침/저녁 구분 불가", twilight: "박명 · 새벽/저녁 구분 불가",
+    indoor: "실내 · 시간대 판단 어려움",
+  };
   const reference = referencePhotos.find(
     (item) =>
       item.id === photo.externalId ||
@@ -162,6 +173,7 @@ export function mapPhoto(photo: ApiPhoto, places: Place[]): Photo {
     location: place?.name ?? photo.locationText ?? "장소 정보 미등록",
     description:
       photo.description ??
+      estimates?.caption ??
       place?.description ??
       "추가 소개가 아직 등록되지 않았어요.",
     latitude: photo.cameraLatitude ?? place?.latitude ?? Number.NaN,
@@ -171,12 +183,19 @@ export function mapPhoto(photo: ApiPhoto, places: Place[]): Photo {
     photographer: photo.photographer ?? "이름 미등록",
     provider: photo.source?.provider ?? "사용자 업로드",
     photographedAt:
-      photo.capturedAtText ?? photo.capturedAt?.slice(0, 10) ?? "",
+      photo.capturedDate ?? photo.capturedAtText ?? photo.capturedAt?.slice(0, 10) ?? "",
+    captureTimeLabel: photo.capturedTime
+      ? `${photo.capturedTime}${photo.capturedTimezone ? ` (${photo.capturedTimezone})` : " · 시간대 정보 미제공"}`
+      : undefined,
+    estimatedTimeLabel: !photo.capturedTime && estimates?.timeOfDay
+      ? timeLabels[estimates.timeOfDay] : undefined,
+    descriptionIsEstimated: !photo.description && !!estimates?.caption,
     sourceUrl: photo.source?.url ?? "",
     licenseName: photo.licenseName ?? "이용 조건 별도 확인",
     licenseUrl: photo.licenseUrl ?? "",
     attribution: photo.attribution ?? "",
     placeId: place?.id,
+    routeCoordinatesAvailable: place?.latitude != null && place?.longitude != null,
     apiLikeCount: photo.likeCount,
     publicationStatus: photo.publicationStatus,
     ...(photo.ownerId

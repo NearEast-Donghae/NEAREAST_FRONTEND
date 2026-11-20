@@ -30,17 +30,17 @@ export function PhotoCard({ photo, index = 0, saved, selected, liked, likeCount,
           <span className="photo-open-label">장면 살펴보기 <ArrowUpRight aria-hidden="true" /></span>
         </span>
       </button>
-      <button className="photo-like-button" type="button" onClick={onLike} aria-pressed={liked} aria-label={`${photo.displayTitle} 좋아요 ${likeCount}개`}>
-        <Heart aria-hidden="true" /> <span>{likeCount}</span>
-      </button>
-      <div className="photo-card-actions" aria-label={`${photo.displayTitle} 작업`}>
-        <button className={`photo-icon-button ${saved ? "is-saved" : ""}`} onClick={() => onSave(photo)} aria-label={saved ? "보관함에서 제거" : "사진 보관함에 저장"} aria-pressed={saved}>
+      <div className="photo-card-actions" aria-label={`${photo.displayTitle} 좋아요·저장`}>
+        <button className="photo-like-button" type="button" onClick={onLike} aria-pressed={liked} aria-label={`${photo.displayTitle} 좋아요 ${likeCount}개`}>
+          <Heart aria-hidden="true" /> <span>{likeCount}</span>
+        </button>
+        <button type="button" className={`photo-icon-button ${saved ? "is-saved" : ""}`} onClick={() => onSave(photo)} aria-label={saved ? "보관함에서 제거" : "사진 보관함에 저장"} aria-pressed={saved}>
           <Bookmark aria-hidden="true" />
         </button>
-        <button className={`photo-add-button ${selected ? "is-selected" : ""}`} onClick={() => onAdd(photo)} aria-label={selected ? "여행에서 장소 제거" : "여행에 장소 담기"} aria-pressed={selected}>
-          {selected ? <span>담김</span> : <><Plus aria-hidden="true" /><span>여행에 담기</span></>}
-        </button>
       </div>
+      <button type="button" className={`photo-add-button ${selected ? "is-selected" : ""}`} onClick={() => onAdd(photo)} aria-label={selected ? "여행에서 장소 제거" : "여행에 장소 담기"} aria-pressed={selected}>
+        {selected ? <span>담김</span> : <><Plus aria-hidden="true" /><span>여행에 담기</span></>}
+      </button>
     </article>
   )
 }

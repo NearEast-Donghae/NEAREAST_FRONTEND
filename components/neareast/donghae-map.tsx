@@ -119,8 +119,17 @@ function FocusPlace({ photo }: { photo?: Photo }) {
       longitude !== undefined &&
       Number.isFinite(latitude) &&
       Number.isFinite(longitude)
-    )
-      map.setView([latitude, longitude], 14);
+    ) {
+      map.stop();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        map.setView([latitude, longitude], 14, { animate: false });
+      } else {
+        const distance = map.project(map.getCenter()).distanceTo(map.project([latitude, longitude]));
+        const duration = Math.min(450, Math.max(260, distance * 0.6)) / 1000;
+        map.flyTo([latitude, longitude], 14, { duration, easeLinearity: 0.25 });
+      }
+    }
+    // MapContainer removes the map and cancels its animations before child cleanup.
   }, [map, latitude, longitude]);
   return null;
 }
