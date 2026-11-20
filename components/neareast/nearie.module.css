@@ -1,0 +1,157 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  max-width: 1100px;
+  padding-block: clamp(24px, 5vh, 64px);
+}
+.card {
+  min-width: 0;
+  padding: clamp(20px, 3vw, 38px);
+  border: 1px solid var(--near-line);
+  background: linear-gradient(130deg, #20231d, #151714 75%);
+  color: var(--near-ink);
+}
+.summary {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--near-line);
+  background: #1b1e18;
+  color: var(--near-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.summaryHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+.summaryHeading h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.summaryHeading span, .summary li span {
+  color: #c4cba2;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.summary p {
+  color: #d0d1c6;
+  line-height: 1.6;
+}
+.summary ol {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+}
+.summary li span {
+  margin-inline-end: 8px;
+}
+.summaryTotal {
+  border-top: 1px solid var(--near-line);
+  padding-top: 9px;
+  margin-top: 9px;
+}
+@media (min-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 245px);
+    gap: clamp(20px, 4vw, 48px);
+    min-height: 74svh;
+  }
+}
+.transcript {
+  max-block-size: clamp(160px, 38svh, 400px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-color: #69705b transparent;
+}
+.transcript:not(:empty) {
+  margin-top: 16px;
+}
+.card header,
+.choices,
+.card form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.orb {
+  background: #c4cba2;
+  color: #20251a;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.card small {
+  display: block;
+  font-size: 11px;
+  color: #b1b4a6;
+  letter-spacing: 0.04em;
+}
+.card header small {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+.card h1 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.card h2 {
+  font-family: 'Noto Serif KR', 'Noto Sans KR', serif;
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.2;
+  margin: 24px 0 12px;
+}
+.card p {
+  line-height: 1.7;
+  font-size: 14px;
+  color: #d0d1c6;
+  white-space: pre-line;
+}
+.choices {
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.choices button {
+  padding: 8px 12px;
+  border: 1px solid #565b4d;
+  font-size: 12px;
+}
+.card form {
+  border: 1px solid #69705b;
+  background: #121410;
+  padding: 6px;
+  margin: 12px 0 8px;
+}
+.card input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px;
+  color: inherit;
+  background: transparent;
+}
+.card form button {
+  background: #c4cba2;
+  color: #182010;
+  padding: 8px;
+}
+.card form button:disabled {
+  opacity: 0.5;
+}
+.turn {
+  border-top: 1px solid #44483e;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.turn:first-child {
+  margin-top: 0;
+}
+.turn p {
+  margin: 2px 0 10px;
+}

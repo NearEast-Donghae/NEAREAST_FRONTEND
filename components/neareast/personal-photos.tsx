@@ -1,0 +1,75 @@
+"use client";
+
+import Image from "next/image";
+import { useState, type ChangeEvent } from "react";
+import { ImagePlus, Trash2 } from "lucide-react";
+import s from "./journal.module.css";
+
+export type PersonalPhoto = { src: string; name: string };
+const formats = ["image/jpeg", "image/png", "image/webp"];
+const maxBytes = 5 * 1024 * 1024;
+const maxPhotos = 20;
+
+export function PersonalPhotos({ photos, onAdd, onRemove }: {
+  photos: PersonalPhoto[];
+  onAdd: (file: File) => void;
+  onRemove: (src: string) => void;
+}) {
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  async function add(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!formats.includes(file.type) || file.size === 0 || file.size > maxBytes) {
+      setError("5MB 이하의 JPG, PNG 또는 WebP 사진을 선택해 주세요.");
+      return;
+    }
+
+    setError("");
+    setChecking(true);
+    const src = URL.createObjectURL(file);
+    try {
+      const image = new window.Image();
+      image.src = src;
+      await image.decode();
+      onAdd(file);
+    } catch {
+      setError("사진을 읽을 수 없어요. 다른 파일을 선택해 주세요.");
+    } finally {
+      URL.revokeObjectURL(src);
+      setChecking(false);
+    }
+  }
+
+  return (
+    <section className={s.personalPhotos} aria-labelledby="personal-photos-title">
+      <div className={s.personalHeading}>
+        <div>
+          <span className="eyebrow">MY CAMERA ROLL</span>
+          <h2 id="personal-photos-title">내가 찍은 사진</h2>
+          <p>서버에 전송하거나 사진 탐색에 공개하지 않아요. 새로고침하면 사라져요.</p>
+        </div>
+        <label className="button-primary">
+          <ImagePlus size={16} aria-hidden="true" /> 사진 추가
+          <input type="file" className="sr-only" accept={formats.join(",")} aria-describedby="personal-photo-formats" disabled={checking || photos.length >= maxPhotos} onChange={add} />
+        </label>
+      </div>
+      <small id="personal-photo-formats">JPG, PNG, WebP · 장당 5MB 이하 · 최대 {maxPhotos}장</small>
+      {checking && <p role="status">사진을 확인하고 있어요.</p>}
+      {photos.length >= maxPhotos && <p role="status">사진을 더 추가하려면 먼저 보관 중인 사진을 지워 주세요.</p>}
+      {error && <p role="alert">{error}</p>}
+      {photos.length ? <div className="saved-photo-grid">{photos.map(({ src, name }) => (
+        <article className="saved-photo-card" key={src}>
+          <div className="saved-photo-image"><Image src={src} alt={name} fill sizes="(max-width: 700px) 88vw, 29vw" unoptimized /></div>
+          <div className="saved-photo-copy"><div className="min-w-0"><strong className="truncate" title={name}>{name}</strong></div><button type="button" onClick={() => { onRemove(src); setError(""); }} aria-label={`${name} 지우기`}><Trash2 aria-hidden="true" /></button></div>
+        </article>
+      ))}</div> : <div className="saved-empty">
+        <span className="saved-empty-icon"><ImagePlus aria-hidden="true" /></span>
+        <h2>아직 담은 사진이 없어요.</h2>
+        <p>여행 중 직접 찍은 첫 장면을 담아보세요.</p>
+      </div>}
+    </section>
+  );
+}
