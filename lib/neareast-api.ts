@@ -18,6 +18,7 @@ export type Place = {
   longitude: number | null;
   description: string | null;
   kind: string;
+  address?: string | null;
 };
 export type ApiPhoto = {
   id: string;

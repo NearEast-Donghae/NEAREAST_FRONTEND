@@ -849,5 +849,3 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 .integration-alert{padding-block:14px;color:#f4bd9d}.integration-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.6;margin-block:16px}.integration-consent input{margin-top:5px}button:disabled{opacity:.5;cursor:not-allowed}
-
-.map-side-panel > .photo-card{flex:0 0 320px;height:320px}.map-side-panel .photo-caption{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
