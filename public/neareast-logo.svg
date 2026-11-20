@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">NEAREAST</title>
+  <text
+    x="30"
+    y="195"
+    fill="#203A40"
+    font-family="'Bodoni Moda', 'Times New Roman', serif"
+    font-size="180"
+    font-weight="600"
+    textLength="1140"
+    lengthAdjust="spacingAndGlyphs"
+  >NEAREAST</text>
+  <g transform="translate(580 54)" fill="#C56F4D" stroke="#FFF9F0" stroke-width="2" stroke-linejoin="round">
+    <path d="M0 0 L39 7 L22 30 Z"/>
+    <path d="M41 9 Q62 25 59 43 L28 33 Z"/>
+    <path d="M59 46 Q49 66 25 70 L24 39 Z"/>
+    <path d="M21 70 Q4 65 0 45 L19 36 Z"/>
+  </g>
+</svg>
