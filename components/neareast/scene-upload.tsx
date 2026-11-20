@@ -102,7 +102,6 @@ export function SceneUpload({
     >
       <div className={s.uploadHeader}>
         <div>
-          <span className="eyebrow">YOUR FIELD JOURNAL</span>
           <h2 id="scene-upload-title">나의 장면 올리기</h2>
         </div>
         <button
