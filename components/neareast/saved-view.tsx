@@ -17,6 +17,7 @@ type SavedViewProps = {
   personalPhotos: PersonalPhoto[]
   onAddPersonalPhoto: (file: File) => Promise<void>
   onRemovePersonalPhoto: (src: string) => void
+  onRenamePersonalPhoto: (photoId: string, name: string) => Promise<void>
   plans: TripPlan[]
   tab: SavedTab
   onTabChange: (tab: SavedTab) => void
@@ -28,7 +29,7 @@ type SavedViewProps = {
   onCreateTrip: () => void
 }
 
-export function SavedView({ photos, allPhotos, personalPhotos, onAddPersonalPhoto, onRemovePersonalPhoto, plans, tab, onTabChange, onOpenPhoto, onToggleSave, onOpenPlan, onDeletePlan, onDiscover, onCreateTrip }: SavedViewProps) {
+export function SavedView({ photos, allPhotos, personalPhotos, onAddPersonalPhoto, onRemovePersonalPhoto, onRenamePersonalPhoto, plans, tab, onTabChange, onOpenPhoto, onToggleSave, onOpenPlan, onDeletePlan, onDiscover, onCreateTrip }: SavedViewProps) {
   const folders = [
     { id: "photos", label: "저장한 사진", count: photos.length },
     { id: "personal", label: "내가 찍은 사진", count: personalPhotos.length },
@@ -54,7 +55,7 @@ export function SavedView({ photos, allPhotos, personalPhotos, onAddPersonalPhot
         </div>
       </div>
       {tab === "photos" && <SavedPhotos photos={photos} onOpenPhoto={onOpenPhoto} onToggleSave={onToggleSave} onDiscover={onDiscover} />}
-      {tab === "personal" && <PersonalPhotos photos={personalPhotos} onAdd={onAddPersonalPhoto} onRemove={onRemovePersonalPhoto} />}
+      {tab === "personal" && <PersonalPhotos photos={personalPhotos} onAdd={onAddPersonalPhoto} onRemove={onRemovePersonalPhoto} onRename={onRenamePersonalPhoto} />}
       {tab === "trips" && <TripPlans plans={plans} allPhotos={allPhotos} onOpenPlan={onOpenPlan} onDeletePlan={onDeletePlan} onCreateTrip={onCreateTrip} />}
       <div className="saved-note"><p>사진과 확정한 여행 계획은 로그인한 계정에 저장돼요.</p></div>
     </main>

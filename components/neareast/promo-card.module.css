@@ -1,0 +1,37 @@
+/* 피드에 섞이는 홍보 카드. 크기·모서리·떠오르는 움직임은 사진 카드(.photo-card)의 것을 그대로 쓴다. */
+.card { background: #1b1e18; }
+.link { cursor: pointer; }
+/* 포스터는 어둡게 덮지 않는다: 글자가 그대로 읽혀야 한다 */
+.card:hover .link img, .card:focus-within .link img { filter: none; }
+.badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #171a15d9;
+  color: #eeede5;
+  font-size: 11px;
+  letter-spacing: .04em;
+  backdrop-filter: blur(8px);
+}
+.visit {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #f4f3ec;
+  color: #171914;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px #00000059;
+}
+.visit svg { width: 15px; height: 15px; }
+@media (max-width: 700px) {
+  .badge { top: 8px; left: 8px; font-size: 10px; }
+  .visit { bottom: 8px; left: 8px; padding: 7px 10px; font-size: 11px; }
+}

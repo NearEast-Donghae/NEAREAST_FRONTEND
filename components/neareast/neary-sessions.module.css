@@ -1,6 +1,27 @@
 /* 채팅 머리글 오른쪽 버튼 묶음과, 그 아래로 펼쳐지는 이전 대화 목록 */
 .actions { display: flex; gap: 8px; margin-left: auto; }
 .actions > button { margin-left: 0; }
+/* 아이콘만으로는 무슨 버튼인지 알기 어렵다. 자리가 있으면 이름을 함께 보여 준다. */
+.labeled {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #ffffff2e;
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.labeled:hover:not(:disabled) { background: #ffffff12; }
+.labeled:disabled { opacity: .4; cursor: default; }
+@container (max-width: 480px) {
+  .labeled { width: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .labeled span { display: none; }
+}
 .anchor { position: relative; height: 0; z-index: 2; }
 .panel {
   position: absolute;

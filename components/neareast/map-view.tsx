@@ -6,27 +6,23 @@ type Props = {
   photos: Photo[];
   places: Place[];
   selectedIds: string[];
-  likes: string[];
   saved: string[];
   rail: boolean;
   initialId: string | null;
   onOpenPhoto: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
   onSave: (p: Photo) => void;
-  onLike: (id: string) => void;
 };
 export function MapView({
   photos,
   places,
   selectedIds,
-  likes,
   saved,
   rail,
   initialId,
   onOpenPhoto,
   onToggleTrip,
   onSave,
-  onLike,
 }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const sync = useCallback(
@@ -37,14 +33,13 @@ export function MapView({
           photos,
           places,
           selected: selectedIds,
-          likes,
-          saved,
+                  saved,
           rail,
           initial,
         },
         location.origin,
       ),
-    [photos, places, selectedIds, likes, saved, rail],
+    [photos, places, selectedIds, saved, rail],
   );
   useEffect(() => {
     function receive(e: MessageEvent) {
@@ -70,15 +65,12 @@ export function MapView({
         case "save-photo":
           onSave(p);
           break;
-        case "like":
-          onLike(p.id);
-          break;
       }
     }
     window.addEventListener("message", receive);
     sync();
     return () => window.removeEventListener("message", receive);
-  }, [sync, initialId, photos, onOpenPhoto, onToggleTrip, onSave, onLike]);
+  }, [sync, initialId, photos, onOpenPhoto, onToggleTrip, onSave]);
   return (
     <main>
       <iframe

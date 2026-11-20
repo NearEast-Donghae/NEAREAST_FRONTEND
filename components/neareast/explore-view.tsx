@@ -2,11 +2,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
+import { PromoCard } from "./promo-card";
+import { activePromotions, mixPromotions, type FeedItem } from "@/lib/promotions";
 import { SceneUpload } from "./scene-upload";
 import type { Photo, PhotoCategory } from "@/lib/neareast-data";
 import { allItems } from "@/lib/neareast-api";
-import { SimilarPhotos } from "./similar-photos";
-import { countPhotoLikes } from "@/lib/photo-likes";
 import { buildRelatedChips, hasAllLabels, matchesSearch, type RefineChip, type TagNames } from "@/lib/photo-chips";
 import styles from "./journal.module.css";
 
@@ -167,26 +167,25 @@ function useTagNames(): { tagNames: TagNames; isReady: boolean } {
 }
 
 // 순위를 왼쪽부터 한 칸씩 번갈아 담아, 1·2·3위가 첫 줄에 나란히 오게 한다
-function distributeByRank(rankedPhotos: Photo[], columnCount: number): { photo: Photo; rank: number }[][] {
-  const columns: { photo: Photo; rank: number }[][] = Array.from({ length: columnCount }, () => []);
-  rankedPhotos.forEach((photo, rank) => columns[rank % columnCount].push({ photo, rank }));
+function distributeByRank(rankedItems: FeedItem<Photo>[], columnCount: number): FeedItem<Photo>[][] {
+  const columns: FeedItem<Photo>[][] = Array.from({ length: columnCount }, () => []);
+  rankedItems.forEach((item, position) => columns[position % columnCount].push(item));
   return columns;
 }
 
 type RankedGalleryProps = {
-  photos: Photo[];
-  renderCard: (photo: Photo, index: number) => ReactNode;
+  items: FeedItem<Photo>[];
+  columnCount: number;
+  renderItem: (item: FeedItem<Photo>) => ReactNode;
 };
 
 /** 좋아요 순: 전체 순서와 같은 들쭉날쭉한 배치를 유지하면서 순위는 왼쪽 위부터 읽히게 한다 */
-function RankedGallery({ photos: rankedPhotos, renderCard }: RankedGalleryProps) {
-  const columnCount = useGalleryColumnCount();
-
+function RankedGallery({ items, columnCount, renderItem }: RankedGalleryProps) {
   return (
     <div className={styles.rankedColumns}>
-      {distributeByRank(rankedPhotos, columnCount).map((column, columnIndex) => (
+      {distributeByRank(items, columnCount).map((column, columnIndex) => (
         <div key={columnIndex} className={styles.rankedColumn}>
-          {column.map(({ photo, rank }) => renderCard(photo, rank))}
+          {column.map(renderItem)}
         </div>
       ))}
     </div>
@@ -196,8 +195,8 @@ function RankedGallery({ photos: rankedPhotos, renderCard }: RankedGalleryProps)
 type Props = {
   photos: Photo[];
   scenes: Photo[];
-  likes: string[];
-  onLike: (id: string) => void;
+  /** 화면에 보여 줄 저장 수. 방금 누른 저장도 반영돼 있다. */
+  countSaves: (photo: Photo) => number | undefined;
   guard: (fn: () => void) => void;
   onPost: (scene: Omit<Photo, "image">, file: File) => Promise<void>;
   savedIds: string[];
@@ -206,7 +205,6 @@ type Props = {
   onOpenPhoto: (p: Photo) => void;
   onToggleSave: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
-  similarToTrip: Photo[];
   onCredits: () => void;
   /** 서버에서 사진을 받아 오는 중인지 — 받기 전에는 "일치하는 장면이 없어요" 대신 불러오는 중이라고 알린다 */
   isLoading: boolean;
@@ -214,8 +212,7 @@ type Props = {
 export function ExploreView({
   photos,
   scenes,
-  likes,
-  onLike,
+  countSaves,
   guard,
   onPost,
   savedIds,
@@ -225,7 +222,6 @@ export function ExploreView({
   onToggleSave,
   onToggleTrip,
   onCredits,
-  similarToTrip,
   isLoading,
 }: Props) {
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]),
@@ -234,18 +230,17 @@ export function ExploreView({
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
   const { tagNames, isReady: areTagNamesReady } = useTagNames();
-  const likedIds = new Set(likes);
-  const countLikes = (id: string) => countPhotoLikes(id, [...scenes, ...photos]);
   const filtered = [...scenes, ...photos].filter(
     (photo) =>
       matchesSearch(photo, query, tagNames) &&
       hasAllLabels(photo, selectedLabels, tagNames) &&
       (!isTasteOnly || tastes.includes(photo.category)),
   );
-  if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+  // 순서는 서버가 준 저장 수로만 정한다. 방금 누른 저장 때문에 보던 사진이 자리를 옮기지 않게 한다.
+  if (sort === "popular") filtered.sort((a, b) => (b.apiSaveCount ?? 0) - (a.apiSaveCount ?? 0));
   // 사진을 아직 하나도 받지 못한 채 불러오는 중일 때만 — 다시 불러오는 동안 이미 보이던 사진은 그대로 둔다
   const isWaitingForPhotos = isLoading && photos.length === 0 && scenes.length === 0;
-  const relatedChips =areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
+  const relatedChips = areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
   const galleryRef = useRef<HTMLDivElement>(null);
   useRevealOnScroll(galleryRef);
   const hasRefinement = selectedLabels.length > 0 || isTasteOnly;
@@ -257,15 +252,19 @@ export function ExploreView({
     setIsTasteOnly(false);
   };
 
+  // 사진 사이에 동해의 행사 홍보를 30장에 하나꼴로 섞는다
+  const columnCount = useGalleryColumnCount();
+  const feed = mixPromotions(filtered, activePromotions(new Date()), columnCount, sort === "popular" ? "rows" : "columns");
+  const renderFeedItem = (item: FeedItem<Photo>) =>
+    item.kind === "promotion" ? <PromoCard key={item.key} promotion={item.promotion} /> : renderPhotoCard(item.photo, item.index);
+
   const renderPhotoCard = (photo: Photo, index: number) => (
     <PhotoCard
       key={photo.id}
       photo={photo}
       index={index}
       selected={selectedIds.includes(photo.id)}
-      liked={likedIds.has(photo.id)}
-      likeCount={countLikes(photo.id)}
-      onLike={() => onLike(photo.id)}
+      saveCount={countSaves(photo)}
       saved={savedIds.includes(photo.id)}
       onOpen={onOpenPhoto}
       onSave={onToggleSave}
@@ -276,12 +275,11 @@ export function ExploreView({
   return (
     <main className="page-shell">
       <h1 className="sr-only">동해 사진 탐색</h1>
-      <SimilarPhotos title="담은 장면과 닮은 사진" photos={similarToTrip} layout="row" onOpen={onOpenPhoto} />
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">
             <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
-            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
+            <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>저장 많은 순</button>
           </div>
           <button type="button" className={`button-primary ${styles.uploadButton}`} onClick={() => guard(() => setUploadOpen(true))}>
             <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
@@ -325,10 +323,10 @@ export function ExploreView({
         </div>
         <div ref={galleryRef}>
           {sort === "popular" ? (
-            <RankedGallery photos={filtered} renderCard={renderPhotoCard} />
+            <RankedGallery items={feed} columnCount={columnCount} renderItem={renderFeedItem} />
           ) : (
             <div className={styles.masonry}>
-              {filtered.map((photo, index) => renderPhotoCard(photo, index))}
+              {feed.map(renderFeedItem)}
             </div>
           )}
         </div>

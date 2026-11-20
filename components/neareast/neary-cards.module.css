@@ -40,19 +40,24 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  display: grid;
-  place-items: center;
-  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   height: 28px;
+  padding: 0 10px 0 7px;
   border: 1px solid #f0eee75c;
-  border-radius: 50%;
-  background: #171a15c9;
+  border-radius: 14px;
+  background: #171a15d9;
   color: #eeede5;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: background .2s, color .2s, border-color .2s;
 }
 .addButton:hover { border-color: var(--near-accent); }
-.addButton.isAdded { border-color: var(--near-accent); background: var(--near-accent); color: #171914; }
+.addButton.isAdded { border-color: var(--near-accent); background: var(--near-accent); color: #171914; animation: addedPop .32s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes addedPop { from { transform: scale(.82); } }
 .addInline { position: static; flex: none; }
 
 .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
@@ -92,4 +97,5 @@
 @media (prefers-reduced-motion: reduce) {
   .card { animation: none; }
   .photoOpen img { transition: none; }
+  .addButton.isAdded { animation: none; }
 }

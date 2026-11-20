@@ -21,7 +21,7 @@ const REGION_ANCHORS = [
   { pattern: /망상/, x: 258, y: 112, region: "mangsang" },
 ];
 const REGION_LABELS = { donghae: "동해역 권역", mukho: "묵호역 권역", mukhohang: "묵호항역 권역", chuam: "추암역 권역", mangsang: "망상 권역", other: "그 외 · 권역 미분류" };
-let catalog = { photos: [], places: [], selected: [], likes: [], saved: [], rail: false };
+let catalog = { photos: [], places: [], selected: [], saved: [], rail: false };
 let placesById = new Map();
 let opened = null, activePhoto = null, stationFilter = "all", visibleCount = PAGE_SIZE;
 let mapFilters = new Set(["station", "spot"]), mapScale = 1, mapFocus = null, toastTimeout;
@@ -70,7 +70,7 @@ function sourceMarkup(photo) {
   return "<span>" + escapeHtml(photo.provider) + " · " + escapeHtml(photo.photographer) + "</span>" + safeExternalLink(photo.sourceUrl, "사진 출처 ↗") + safeExternalLink(photo.licenseUrl, photo.licenseName);
 }
 function photoCard(photo, index) {
-  const place = displayPlace(photo), liked = catalog.likes.includes(photo.id), saved = catalog.saved.includes(photo.id);
+  const place = displayPlace(photo), saved = catalog.saved.includes(photo.id);
   const selected = catalog.selected.includes(photo.id);
   const shape = photo.aspect === "portrait" || index % 4 === 0 ? "tall" : "short";
   const id = escapeHtml(photo.id), title = escapeHtml(photo.displayTitle);
@@ -83,8 +83,8 @@ function photoCard(photo, index) {
     + '<div class="info-bottom">'
     + '<button class="outline-btn" data-action="detail" data-id="' + id + '">장소 상세 ' + icon("arrow") + "</button>"
     + '<button class="outline-btn" data-action="add-plan" data-id="' + id + '">' + (selected ? "여행에서 빼기" : "여행에 담기") + " " + icon("plus") + "</button></div></section>"
-    + '<div class="photo-actions"><button class="photo-action ' + (liked ? "liked" : "") + '" data-action="like" data-id="' + id + '" aria-label="' + title + ' 좋아요" aria-pressed="' + liked + '">' + icon("heart") + "<span>" + (photo.apiLikeCount ?? 0) + "</span></button>"
-    + '<button class="photo-action ' + (saved ? "saved" : "") + '" data-action="save-photo" data-id="' + id + '" aria-label="' + title + ' 저장" aria-pressed="' + saved + '">' + icon("save") + "<span>" + (saved ? "저장됨" : "저장") + "</span></button></div></article>";
+    + '<div class="photo-actions"><button class="photo-action ' + (saved ? "saved" : "") + '" data-action="save-photo" data-id="' + id + '" aria-label="' + title + (saved ? ' 보관함에서 빼기' : ' 보관함에 저장') + '" aria-pressed="' + saved + '">' + icon("save")
+    + "<span>" + (photo.apiSaveCount ?? (saved ? "저장됨" : "저장")) + "</span></button></div></article>";
 }
 function mapTransform() {
   return "translate(" + ((300 - (mapFocus?.x ?? 300)) * mapScale) + "px," + ((360 - (mapFocus?.y ?? 360)) * mapScale) + "px) scale(" + mapScale + ")";
@@ -384,7 +384,7 @@ app.addEventListener("click", (event) => {
     case "zoom-in": mapScale = clampScale(mapScale * BUTTON_ZOOM_STEP); break;
     case "zoom-out": mapScale = clampScale(mapScale / BUTTON_ZOOM_STEP); break;
     case "zoom-reset": mapScale = 1; mapFocus = null; break;
-    case "detail": case "add-plan": case "like": case "save-photo":
+    case "detail": case "add-plan": case "save-photo":
       if (findPhoto(id)) emit(action, id);
       return;
     default: return;

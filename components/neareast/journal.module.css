@@ -271,6 +271,22 @@
 .personalPhotos :global(div.saved-photo-image) { cursor: default; }
 .personalPhotos :global(div.saved-photo-image img) { object-fit: contain; transform: none; }
 .savedSection :global(.saved-empty) { min-height: 210px; border-bottom: 0; }
+/* 내가 찍은 사진: 이름 옆 버튼 묶음과 이름 편집 칸. globals.css의 .saved-photo-copy > div는 세로 배치라 가로로 되돌린다 */
+.personalPhotos :global(.saved-photo-copy) > div.photoActions { flex: none; flex-direction: row; gap: 6px; }
+.renameForm { gap: 6px; }
+.renameInput {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  border: 1px solid #c4cba2;
+  border-radius: 2px;
+  padding: 0 8px;
+  background: #121410;
+  color: #e2e1d9;
+  font-size: 11px;
+}
+.renameInput:focus-visible { outline: 2px solid var(--near-accent); outline-offset: 1px; }
+.personalPhotos :global(.saved-photo-copy) button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 1200px) {
   .masonry { columns: 3; }
 }

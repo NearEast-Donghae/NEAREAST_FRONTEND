@@ -19,7 +19,8 @@ export type PhotoCredit = {
 export type Photo = PhotoCredit & {
   placeId?: string
   routeCoordinatesAvailable?: boolean
-  apiLikeCount?: number
+  /** 이 사진을 저장한 사람 수. 예전 백엔드에서는 없다. */
+  apiSaveCount?: number
   publicationStatus?: string
   captureTimeLabel?: string
   estimatedTimeLabel?: string
