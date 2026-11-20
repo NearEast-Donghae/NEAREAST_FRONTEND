@@ -86,7 +86,10 @@ main.page{flex:1;min-height:0;width:100%;overflow:auto}
  .detail-layout{display:block;overflow:auto!important}.detail-photo{height:420px}.detail-content{overflow:visible}.profile-page{padding:30px 22px}.exhibition-hero{padding:26px 20px}.exhibition-toolbar{margin-inline:20px}
 }
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet"><style>body,button,select,.map-art text.label,.map-art text.area,.page-head h1,.photo-front-caption h3,.photo-info h3{font-family:'Busan Dandi Gothic','Noto Sans KR',sans-serif!important}</style><link href="/fonts/busan-dandi-gothic.css" rel="stylesheet"></head>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet"><style>body,button,select,.map-art text.label,.map-art text.area,.page-head h1,.photo-front-caption h3,.photo-info h3{font-family:'Busan Dandi Gothic','Noto Sans KR',sans-serif!important}</style><link href="/fonts/busan-dandi-gothic.css" rel="stylesheet"><style>/* 사진 탐색과 같게: 사진 위에 제목·위치를 올리지 않고 어둡게 덮지 않는다. 버튼은 마우스를 올렸을 때만(터치 화면은 늘) 보인다. 장소 정보는 사진을 누르면 펼쳐진다. */
+.photo-card{border-radius:16px}.photo-card::after{display:none}
+@media (hover:hover) and (pointer:fine){.photo-card .photo-actions{opacity:0;transition:opacity .2s}.photo-card:hover .photo-actions,.photo-card:focus-within .photo-actions,.photo-card.is-open .photo-actions{opacity:1}}
+</style></head>
 <body>
 <a class="skip-link" href="#main">본문으로</a>
 <div id="app"></div>

@@ -80,7 +80,6 @@ function photoCard(photo, index) {
   return '<article class="photo-card ' + shape + '" data-photo="' + id + '" data-context="map">'
     + '<img src="/api/backend/photos/' + encodeURIComponent(photo.id) + '/image" alt="' + title + '" loading="lazy">'
     + '<button class="photo-open" data-action="photo" data-id="' + id + '" aria-label="' + title + ' 사진 정보 보기" aria-expanded="false"></button>'
-    + '<div class="photo-front-caption"><h3>' + title + "</h3><p>" + escapeHtml(place.name) + "</p></div>"
     + '<section class="photo-info glass" aria-label="사진 정보" inert><button class="photo-close" data-action="close-photo" aria-label="사진 정보 닫기">' + icon("close") + "</button>"
     + "<h3>" + escapeHtml(place.name) + "</h3><p>" + escapeHtml(place.address || "주소 정보 미등록") + '<br><span class="tiny">' + (place.address ? "등록된 장소 대표 주소" : "주소 확인이 필요해요") + "</span></p>"
     + '<div class="source-line">' + sourceMarkup(photo) + "<span>" + escapeHtml(photo.photographedAt || "촬영 시기 미상") + "</span></div>"
