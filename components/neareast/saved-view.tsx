@@ -35,7 +35,7 @@ export function SavedView({ photos, allPhotos, personalPhotos, onAddPersonalPhot
 
   return (
     <main className="saved-page page-shell">
-      <div className="page-intro saved-intro"><div><span className="eyebrow">YOUR LITTLE ARCHIVE</span><h1>마음에 담아둔 것들.</h1><p>마음에 든 장소, 직접 찍은 사진, 다시 꺼내볼 여행 계획을 모았어요.</p></div><button className="button-text" onClick={onDiscover}><Plus aria-hidden="true" />새 장면 발견하기</button></div>
+      <div className="page-intro saved-intro"><div><h1>마음에 담아둔 것들.</h1><p>마음에 든 장소, 직접 찍은 사진, 다시 꺼내볼 여행 계획을 모았어요.</p></div><button className="button-text" onClick={onDiscover}><Plus aria-hidden="true" />새 장면 발견하기</button></div>
       <div className="saved-toolbar">
         <div className="saved-tabs" role="group" aria-label="보관함 유형">
           {folders.map(({ id, label, count }) => (
@@ -49,7 +49,7 @@ export function SavedView({ photos, allPhotos, personalPhotos, onAddPersonalPhot
         const cover = allPhotos.find((photo) => plan.photoIds.includes(photo.id))
         return <article className="saved-trip-card" key={plan.id}><button className="saved-trip-cover" onClick={() => onOpenPlan(plan)}>{cover ? <Image src={cover.image!} alt="" fill sizes="(max-width: 700px) 90vw, 35vw" /> : null}<span><CalendarDays aria-hidden="true" /> {plan.date}</span><ArrowUpRight aria-hidden="true" /></button><div className="saved-trip-copy"><div><span className="eyebrow">{plan.origin} 출발 · {plan.photoIds.length}개의 장면</span><h2>{plan.title}</h2><p><MapPin aria-hidden="true" />{plan.pace} 여행 · 저장된 출사 일정</p></div><button onClick={() => onDeletePlan(plan)} aria-label="여행 계획 삭제"><Trash2 aria-hidden="true" /></button></div></article>
       })}</div> : <EmptyState title="저장한 여행이 없어요." description="사진을 고르고 Nearie와 하루의 초안을 만들어보세요." action="여행 만들기" onClick={onCreateTrip} />)}
-      {tab==='trips'&&plans.length>0&&<button className="button-quiet" onClick={onCreateTrip}>새 여행 계획 시작</button>}<div className="saved-note"><span className="eyebrow">A SMALL NOTE</span><p>사진과 확정한 여행 계획은 로그인한 계정에 저장돼요.</p></div>
+      {tab==='trips'&&plans.length>0&&<button className="button-quiet" onClick={onCreateTrip}>새 여행 계획 시작</button>}<div className="saved-note"><p>사진과 확정한 여행 계획은 로그인한 계정에 저장돼요.</p></div>
     </main>
   )
 }

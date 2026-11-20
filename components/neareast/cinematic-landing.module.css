@@ -3,10 +3,10 @@
 .landing::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg,rgba(10,22,30,.49),rgba(10,22,30,.25) 40%,transparent 64%,rgba(9,17,23,.62)); }
 .masthead { display: flex; align-items: center; gap: 13px; padding-bottom: 16px; border-bottom: 1px solid #ffffff58; font-size: 12px; letter-spacing: .12em; }
 .mark { font: italic 26px/1 Georgia,serif; }
-.edition { margin-left: auto; font: 10px/1.4 Arial,sans-serif; letter-spacing: .2em; }
+/* 로그인 버튼(로그인 후에는 프로필 메뉴)을 오른쪽 끝으로 보낸다 */
+.masthead > :last-child { margin-left: auto; }
 .account { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 10px; border: 1px solid #ffffff90; border-radius: 3px; background: #14222bc9; color: inherit; font-size: 11px; letter-spacing: 0; white-space: nowrap; cursor: pointer; }
 .account:hover { background: #14222b; }
-@media(max-width:480px){ .masthead .edition { display: none; } .account { margin-left: auto; } }
 .copy { margin: clamp(28px,10vh,115px) 2.4vw auto; text-shadow: 0 2px 20px #10182045; }
 .copy h1 { margin: 0 0 0 -.045em; font: 400 clamp(50px,12.3vw,196px)/.99 Georgia,'Times New Roman',serif; letter-spacing: -.045em; }
 .copy p { margin-top: clamp(12px,2vh,24px); font-family: inherit; font-size: clamp(17px,1.65vw,28px); font-weight: 400; letter-spacing: .04em; }
@@ -14,7 +14,7 @@
 .start:hover { background: #18263285; } .start:focus-visible { outline: 2px solid white; outline-offset: 5px; }
 .credit { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10px; text-shadow: 0 1px 6px #111; }
 .credit span:last-child { letter-spacing: .17em; font-size: 9px; }
-@media(max-width:480px){ .copy { margin-left: 0; } .edition { font-size: 9px; } .credit { font-size: 9px; } .start { margin-bottom: 25px; } }
+@media(max-width:480px){ .copy { margin-left: 0; } .credit { font-size: 9px; } .start { margin-bottom: 25px; } }
 .startActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-self: center; margin-bottom: clamp(16px,4vh,45px); }
 .startActions .start { margin-bottom: 0; }
 .signupStart { border-color: #f3f2e9; background: #f3f2e9; color: #171914; font-weight: 600; }
