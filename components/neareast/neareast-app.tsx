@@ -6,7 +6,10 @@ import { ExploreView } from "./explore-view";
 import { MapView } from "./map-view";
 import { PlannerView } from "./planner-view";
 import { SavedView, type SavedTab } from "./saved-view";
-import { AccountPreview } from "./account-preview";
+import { AccountDialog } from "./account-dialog";
+import { MyPageView } from "./my-page-view";
+import { LoginRequiredView } from "./login-required-view";
+import type { AccountMode } from "@/lib/account-form";
 import { PhotoDetailDialog } from "./photo-detail-dialog";
 import { CreditsDialog } from "./credits-dialog";
 import type { PersonalPhoto } from "./personal-photos";
@@ -44,6 +47,7 @@ export function NeareastApp() {
     [plans, setPlans] = useState<TripPlan[]>([]);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  const [accountMode, setAccountMode] = useState<AccountMode>("login");
   const pending = useRef(new Set<string>());
   const refresh = useCallback(async () => {
     const [places, profile] = await Promise.all([
@@ -129,11 +133,6 @@ export function NeareastApp() {
     else setAccountOpen(true);
   }
   function nav(next: SectionId) {
-    if (loading && (next === "planner" || next === "saved")) return;
-    if (!user && (next === "planner" || next === "saved")) {
-      setAccountOpen(true);
-      return;
-    }
     setDetail(null);
     setSection(next);
     window.scrollTo(0, 0);
@@ -247,7 +246,12 @@ export function NeareastApp() {
       {landing ? (
         <CinematicLanding
           onStart={() => setLanding(false)}
-          onAccount={() => setAccountOpen(true)}
+          onAccount={() => openAccount("login")}
+          userNickname={user?.nickname ?? null}
+          canSignupStart={!loading && !user}
+          onSignupStart={() => openAccount("signup")}
+          onLogout={() => void mutate("logout", logout)}
+          onOpenMyPage={openMyPage}
         />
       ) : (
         <div className="app-frame">
@@ -255,8 +259,10 @@ export function NeareastApp() {
             active={section}
             selectedCount={trip.photoIds.length}
             onNavigate={nav}
-            onAccount={() => setAccountOpen(true)}
-            nickname={user?.nickname}
+            onAccount={() => openAccount("login")}
+            userNickname={user?.nickname ?? null}
+            onLogout={() => void mutate("logout", logout)}
+            onOpenMyPage={openMyPage}
           />
           {loading && (
             <p role="status" className="page-shell">
@@ -276,6 +282,7 @@ export function NeareastApp() {
               </button>
             </div>
           )}
+          <div key={section} className="section-transition">
           {section === "explore" && (
             <ExploreView
               photos={photos}
@@ -290,7 +297,6 @@ export function NeareastApp() {
               onOpenPhoto={setDetail}
               onToggleSave={save}
               onToggleTrip={add}
-              onNavigate={nav}
               onCredits={() => setCredits(true)}
             />
           )}
@@ -308,6 +314,15 @@ export function NeareastApp() {
               onToggleTrip={add}
             />
           )}
+          {(section === "planner" || section === "saved" || section === "mypage") && !user && !loading && (
+            <LoginRequiredView title={section === "planner" ? "Neary는 로그인 후 이용할 수 있어요" : "로그인하고 내 기록을 확인하세요"}
+              description="마음에 든 사진과 여행 일정을 계정에 보관하고 이어서 볼 수 있어요."
+              onLogin={() => openAccount("login")} onSignup={() => openAccount("signup")} />
+          )}
+          {section === "mypage" && user && (
+            <MyPageView currentUser={user} onUserUpdated={setUser}
+              onLogout={() => void mutate("logout", logout)} onAccountDeleted={() => void refresh()} />
+          )}
           {section === "planner" && user && (
             <PlannerView
               key={user.id}
@@ -320,6 +335,7 @@ export function NeareastApp() {
               saved={!!trip.id && plans.some((plan) => plan.id === trip.id)}
               photos={allPhotos}
               userId={user.id}
+              onOpenSaved={() => { setTab("trips"); nav("saved"); }}
             />
           )}
           {section === "saved" && user && (
@@ -359,6 +375,7 @@ export function NeareastApp() {
               }}
             />
           )}
+          </div>
           <PhotoDetailDialog
             photo={detail}
             actionError={error}
@@ -383,20 +400,29 @@ export function NeareastApp() {
         </div>
       )}
       {accountOpen && (
-        <AccountPreview
-          user={user}
-          photos={photos}
+        <AccountDialog
+          initialMode={accountMode}
           tastes={tastes}
-          onClose={() => setAccountOpen(false)}
+          photos={photos}
+          onClose={() => { setAccountOpen(false); void refresh().catch((error) => setError(error.message)); }}
+          onAuthenticated={setUser}
           onDone={async () => {
             await refresh();
+            setAccountOpen(false);
             setLanding(false);
           }}
-          onLogout={logout}
         />
       )}
     </>
   );
+  function openAccount(mode: AccountMode) {
+    setAccountMode(mode);
+    setAccountOpen(true);
+  }
+  function openMyPage() {
+    setLanding(false);
+    nav("mypage");
+  }
   async function uploadScene(scene: Omit<Photo, "image">, file: File) {
     await upload(file, scene);
   }

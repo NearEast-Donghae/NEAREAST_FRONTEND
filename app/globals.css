@@ -183,11 +183,11 @@
 }
 
 html { scroll-behavior: smooth; background: var(--near-bg); }
-.concept-map-frame{display:block;width:100%;height:calc(100dvh - 76px);border:0;background:#101012}@media(max-width:800px){.concept-map-frame{height:calc(100dvh - 125px)}}
  body.neareast-body { margin: 0; background: var(--near-bg); color: var(--near-ink); font-family: "Busan Dandi Gothic", "Noto Sans KR", Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--near-accent); outline-offset: 3px; }
+.concept-map-frame{display:block;width:100%;height:calc(100dvh - 76px);border:0;background:#101012}@media(max-width:800px){.concept-map-frame{height:calc(100dvh - 125px)}}
 .app-frame { min-height: 100vh; overflow: clip; background: radial-gradient(ellipse at 78% 0%, rgba(94, 99, 77, .09), transparent 35%), var(--near-bg); }
 .site-header { height: 76px; display: grid; grid-template-columns: auto minmax(130px, 1fr) auto auto; align-items: center; gap: 31px; padding: 0 clamp(24px, 5.2vw, 86px); border-bottom: 1px solid var(--near-line); position: sticky; top: 0; z-index: 30; background: rgba(17, 19, 16, .91); backdrop-filter: blur(22px); }
 .brand-lockup { display: inline-flex; align-items: center; gap: 11px; border: 0; background: transparent; padding: 0; cursor: pointer; }
@@ -196,10 +196,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .brand-word { font-size: 16px; letter-spacing: .16em; font-weight: 600; white-space: nowrap; }
 .brand-word span { color: var(--near-accent); font-weight: 400; }
 .header-note { color: #77796f; font-size: 10px; letter-spacing: .055em; margin: 0; }
-.desktop-nav { display: flex; align-items: center; gap: clamp(21px, 3vw, 43px); height: 100%; }
+.desktop-nav { position: relative; display: flex; align-items: center; gap: clamp(21px, 3vw, 43px); height: 100%; }
 .nav-link { position: relative; height: 100%; display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; background: transparent; color: #97998e; font-size: 12px; white-space: nowrap; cursor: pointer; transition: color .2s; }
 .nav-link:hover, .nav-link.is-active { color: var(--near-ink); }
-.nav-link.is-active::after { content: ""; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--near-accent); }
+/* 마우스를 올린 탭: 옅은 밑줄이 가운데에서 양옆으로 펼쳐진다 */
+.nav-link::after { content: ""; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--near-accent); opacity: .35; transform: scaleX(0); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.nav-link:hover:not(.is-active)::after { transform: scaleX(1); }
+.nav-link:focus-visible { outline: 2px solid var(--near-accent); outline-offset: 6px; border-radius: 999px; }
+/* 지금 탭 밑줄: 탭을 바꾸면 새 탭 자리로 미끄러져 간다 (위치는 site-header.tsx가 잰다) */
+.nav-indicator { position: absolute; left: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--near-accent); pointer-events: none; }
+.nav-indicator.is-animated { transition: transform .4s cubic-bezier(.22, 1, .36, 1), width .4s cubic-bezier(.22, 1, .36, 1), opacity .2s ease; }
+/* 모바일 아래 탭: 고른 탭 위에 짧은 막대가 펼쳐지고 아이콘이 살짝 올라온다 */
+.mobile-nav-link { position: relative; transition: color .25s ease; }
+.mobile-nav-link::before { content: ""; position: absolute; top: -7px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--near-accent); transform: scaleX(0); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.mobile-nav-link.is-active::before { transform: scaleX(1); }
+.mobile-icon-wrap { transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.mobile-nav-link.is-active .mobile-icon-wrap { transform: translateY(-2px); }
 .nav-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: inline-grid; place-items: center; color: #161812; background: var(--near-accent); font-size: 10px; }
 .account-shortcut { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--near-line); border-radius: 2px; padding: 9px 13px; background: transparent; color: var(--near-accent); font-size: 11px; cursor: pointer; transition: background .2s; }
 .account-shortcut:hover { background: rgba(196, 199, 174, .09); }
@@ -289,29 +301,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .photo-category { position: absolute; top: 17px; left: 17px; display: inline-flex; align-items: center; border: 1px solid #f0eee74a; padding: 5px 9px; color: #efeee6; background: #1416114a; font-size: 9px; backdrop-filter: blur(8px); }
 .photo-selected { position: absolute; top: 17px; right: 17px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c9ceb7aa; padding: 5px 9px; color: #e4e8d3; background: #171a138c; font-size: 9px; }
 .photo-selected span { width: 5px; height: 5px; border-radius: 50%; background: var(--near-accent); }
-.photo-like-button { position: absolute; top: 12px; right: 12px; display: inline-flex; min-height: 36px; min-width: 44px; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 1px solid #f0eee75c; border-radius: 20px; background: #171a15e8; color: #f4f2e8; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin-bottom: 80px; }
+.photo-like-button { display: inline-flex; min-height: 36px; min-width: 44px; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; border: 1px solid #f0eee75c; border-radius: 20px; background: #171a15e8; color: #f4f2e8; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-margin-bottom: 80px; }
 .photo-like-button svg { width: 15px; height: 15px; }
 .photo-like-button[aria-pressed="true"] { color: #ffc4bd; }
 .photo-like-button[aria-pressed="true"] svg { fill: currentColor; }
 .photo-card:has(.photo-like-button) .photo-selected { top: 52px; left: 17px; right: auto; }
 @media (max-width: 700px) {
-  .photo-card .photo-like-button { top: 5px; right: 6px; min-height: 32px; }
+  .photo-card .photo-like-button { min-height: 32px; }
   .photo-card:has(.photo-like-button) .photo-selected { top: 38px; left: 8px; right: auto; }
 }
-.photo-card-copy { position: absolute; right: 18px; bottom: 19px; left: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: #f0eee7; pointer-events: none; }
+/* 글이 오른쪽 아래 "여행에 담기" 버튼과 겹치지 않게 오른쪽을 비워 둔다 */
+.photo-card-copy { position: absolute; right: 128px; bottom: 19px; left: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: #f0eee7; pointer-events: none; }
 .photo-location { display: inline-flex; align-items: center; gap: 5px; color: #d0d0c5; font-size: 9px; }
 .photo-location svg { width: 11px; height: 11px; }
 .photo-card-copy strong { font-size: 17px; font-weight: 400; letter-spacing: -.02em; }
 .photo-caption { max-width: 360px; color: #c5c5b9; font-size: 10px; line-height: 1.65; }
 .photo-open-label { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; color: #d4d6c2; font-size: 9px; letter-spacing: .04em; }
 .photo-open-label svg { width: 12px; height: 12px; }
-.photo-card-actions { position: absolute; right: 14px; top: 57px; display: flex; flex-direction: column; gap: 7px; opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s; }
-.photo-card:hover .photo-card-actions, .photo-card:focus-within .photo-card-actions { opacity: 1; transform: translateY(0); }
-.photo-icon-button, .photo-add-button { height: 33px; min-width: 33px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #f0eee75c; background: #171a15b8; color: #eeede5; backdrop-filter: blur(9px); cursor: pointer; }
-.photo-icon-button { width: 33px; }
-.photo-icon-button svg { width: 14px; height: 14px; }
+/* 오른쪽 위: 좋아요 · 저장을 한 줄로 */
+.photo-card-actions { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }
+.photo-icon-button { height: 36px; min-width: 36px; width: 36px; border-radius: 50%; }
+/* 오른쪽 아래: 여행에 담기 */
+.photo-add-button { position: absolute; right: 14px; bottom: 17px; height: 34px; border-radius: 17px; }
+.photo-icon-button, .photo-add-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #f0eee75c; background: #171a15b8; color: #eeede5; backdrop-filter: blur(9px); cursor: pointer; }
+.photo-icon-button svg { width: 15px; height: 15px; }
 .photo-icon-button.is-saved { color: #d2d4b8; background: #747b5cbb; }
-.photo-add-button { padding: 0 9px; color: #eee; font-size: 9px; }
+.photo-add-button { padding: 0 13px; color: #eee; font-size: 11px; }
 .photo-add-button svg { width: 13px; height: 13px; }
 .photo-add-button.is-selected { color: #171914; border-color: var(--near-accent); background: var(--near-accent); }
 .gallery-empty { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--near-line); color: var(--near-muted); }
@@ -692,18 +707,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .photo-card, .photo-card-landscape, .photo-card-wide, .photo-card-portrait, .photo-card-featured { height: 260px; grid-column: auto; }
   .photo-card:nth-child(5n+2), .photo-card:nth-child(5n+4) { height: 315px; }
-  .photo-card-copy { right: 10px; bottom: 12px; left: 10px; gap: 5px; }
+  .photo-card-copy { right: 10px; bottom: 46px; left: 10px; gap: 5px; }
   .photo-category { top: 9px; left: 9px; padding: 4px 6px; font-size: 7px; }
   .photo-selected { top: 9px; right: 7px; gap: 4px; padding: 4px 5px; font-size: 7px; }
   .photo-location { font-size: 7px; }
   .photo-card-copy strong { font-size: 12px; line-height: 1.35; }
   .photo-caption { font-size: 8px; line-height: 1.45; }
   .photo-open-label { font-size: 7px; }
-  .photo-card-actions { top: 39px; right: 7px; gap: 5px; opacity: 1; transform: none; }
-  .photo-icon-button, .photo-add-button { height: 27px; min-width: 27px; }
-  .photo-icon-button { width: 27px; }
+  .photo-card-actions { top: 6px; right: 6px; gap: 4px; }
+  .photo-icon-button { height: 32px; min-width: 32px; width: 32px; }
+  .photo-add-button { right: 8px; bottom: 9px; height: 28px; }
   .photo-icon-button svg { width: 12px; height: 12px; }
-  .photo-add-button { padding: 0 6px; font-size: 7px; }
+  .photo-add-button { padding: 0 9px; font-size: 9px; }
   .photo-add-button svg { width: 10px; height: 10px; }
   .discover-banner { min-height: 204px; padding: 25px 7px; }
   .discover-banner h2 { font-size: 22px; }
@@ -809,6 +824,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .trip-fields label > svg { bottom: auto; top: 50%; transform: translateY(-50%); }
   .credits-copy p { white-space: normal; }
 }
+/* ==========================================
+   부드러운 화면 전환 · 레이어
+   (아래 prefers-reduced-motion 규칙이 동작 줄이기 설정에서는 모두 꺼 준다)
+   ========================================== */
+:root { --ease-soft: cubic-bezier(.22, 1, .36, 1); }
+
+/* 탭을 바꾸면 새 화면이 살짝 떠오르며 나타난다 */
+.section-transition { animation: section-enter .45s var(--ease-soft) both; }
+@keyframes section-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* 모든 창(로그인, 사진 상세, 출처, 안내 등)은 배경이 먼저 어두워지고 창이 떠오른다.
+   :where로 우선순위를 0으로 둬서, 따로 움직임을 정한 창(일정 팝업 등)은 그 움직임을 그대로 쓴다 */
+:where(dialog[open]) { animation: layer-enter .34s var(--ease-soft); }
+:where(dialog[open])::backdrop { animation: backdrop-enter .3s ease-out; }
+@keyframes layer-enter { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+
+/* 버튼·링크 색 변화가 툭 바뀌지 않게 */
+:where(button, a) { transition: background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease, box-shadow .2s ease; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

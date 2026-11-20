@@ -63,7 +63,7 @@ export type Proposal = {
   notice?: string;
   conditions?: Record<string, unknown>;
   totalTravelSeconds?: number;
-  days?: { feasible: boolean; stops?: PlanStop[]; reasons?: string[] }[];
+  days?: { feasible: boolean; stops?: PlanStop[]; reasons?: string[]; legs?: {originId:string;destinationId:string;mode:"walk"|"train"|"car"|"transit"|"public_transit"|"unknown";durationSeconds?:number;distanceMeters?:number}[] }[];
 };
 export type Job = {
   id: string;
