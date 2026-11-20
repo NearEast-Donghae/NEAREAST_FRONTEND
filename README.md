@@ -1,43 +1,30 @@
 # NEAREAST Frontend
 
-NEAREAST는 사진으로 강원특별자치도 동해시의 여행지를 발견하고, 관심 장소를 하루 일정으로 구성하는 웹 서비스입니다. 이 저장소에는 사진 탐색, 지도, 여행 플래너를 체험할 수 있는 프론트엔드 데모가 있습니다.
+사진으로 동해를 발견하고 출사 여행을 계획하는 Next.js 프론트엔드입니다.
+`NearEast-Donghae/NEAREAST_BACKEND`의 REST API와 연결합니다.
 
-## 주요 기능
+## 로컬 실행
 
-- **사진 탐색** — 바다, 철도 등 관심 주제의 사진을 둘러보고 장소 상세 정보를 확인합니다.
-- **지도** — 동해시 여행지를 지도에서 확인하고 관심 장소를 일정에 담습니다.
-- **여행 플래너** — 채팅 화면에서 장소를 추천받고, 방문 순서와 체류 시간을 조정해 일정표를 확인합니다.
-- **보관함** — 회원 기능 체험 모드에서 관심 장소와 일정을 담고 개인 사진을 추가할 수 있습니다.
-
-플래너는 내장 여행지 데이터와 규칙 기반 응답을 사용합니다. 일정의 이동 시간은 데모용 추정값이며, 좋아요·저장·사진 추가 등의 변경사항은 새로고침하면 초기화됩니다. 지도 타일을 불러오려면 인터넷 연결이 필요합니다.
-
-## 로컬에서 실행하기
-
-Node.js와 pnpm이 설치된 환경에서 프로젝트 루트의 터미널을 엽니다. `package.json`에 지정된 pnpm 버전은 `12.3.4`입니다.
+`.env.example`을 `.env.local`로 복사합니다. 기본 백엔드 주소는 `http://127.0.0.1:8020/api/v1`입니다.
+프론트에는 OpenAI·TMAP 비밀키를 넣지 않습니다. 지도는 Leaflet/OpenStreetMap을 사용합니다.
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm dev
+npx --yes pnpm@12.3.4 install --frozen-lockfile
+npm run dev
 ```
 
-브라우저에서 [http://localhost:3000](http://localhost:3000)을 엽니다. 프론트엔드 데모 실행에 별도 `.env` 설정이 필요하지 않습니다.
+http://localhost:3000 에서 확인합니다. 백엔드 폴더에서는 `docker compose up --build -d`와 `docker compose exec backend python scripts/seed_data.py`로 실행·적재합니다.
 
-프로덕션 빌드를 로컬에서 실행하려면 다음 명령을 사용합니다.
+가입·로그인, 사진 탐색·지도, 좋아요·보관, 공개/비공개 업로드, AI 계획 생성·확정·수정·저장을 연결했습니다. 로그인은 HttpOnly 쿠키와 Next.js 서버 프록시를 사용합니다.
+일반 정보 질문부터 계획까지 이어지는 통합 대화 에이전트는 아직 미완성입니다.
+
+## 검증
 
 ```bash
-pnpm build
-pnpm start
+npm run typecheck
+npm run build
+npm start
 ```
 
-## 기술 스택과 폴더 구조
-
-Next.js App Router, React, TypeScript, Tailwind CSS, Leaflet / React Leaflet을 사용합니다.
-
-| 경로 | 역할 |
-| --- | --- |
-| `app/` | 앱 진입점, 공통 레이아웃과 스타일 |
-| `components/neareast/` | 사진 탐색, 지도, 여행 플래너, 보관함 화면 |
-| `lib/` | 여행지 데이터와 일정 계산 로직 |
-| `public/neareast/` | 여행지 사진과 출처 정보 |
-
-사진별 출처는 [이미지 출처 목록](public/neareast/credits.json)에서 확인할 수 있습니다.
+실제 연결 범위, 한쪽에만 있는 기능, 데이터 결측치와 검증 기록은 [백엔드 연결 점검](docs/backend-integration.md)을 참고하세요.
+원래 사진 출처 자료는 [credits.json](public/neareast/credits.json)에 있으며 실행 화면의 출처는 API 등록 정보를 사용합니다.
