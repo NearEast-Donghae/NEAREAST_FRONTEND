@@ -3,35 +3,55 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
-import {
-  categories,
-  type Photo,
-  type PhotoCategory,
-} from "@/lib/neareast-data";
+import type { Photo, PhotoCategory } from "@/lib/neareast-data";
+import { allItems } from "@/lib/neareast-api";
 import { countPhotoLikes } from "@/lib/photo-likes";
+import { buildRelatedChips, hasAllLabels, matchesSearch, type RefineChip, type TagNames } from "@/lib/photo-chips";
 import styles from "./journal.module.css";
 
-
-// journal.module.css의 .masonry 단 수(넓은 화면 3단, 950px 이하 2단)와 같게 맞춘다
-const WIDE_COLUMN_COUNT = 3;
-const NARROW_COLUMN_COUNT = 2;
-const NARROW_LAYOUT_QUERY = "(max-width: 950px)";
-// 전체 순서 화면(.masonry article:nth-child)과 같은 순서로 세로·가로·정사각 비율을 돌려 쓴다
-const CARD_SHAPE_CLASSES = [styles.shapeTall, styles.shapeWide, styles.shapeSquare];
+// journal.module.css의 .masonry 단 수(넓은 화면 4단, 1200px 이하 3단, 950px 이하 2단)와 같게 맞춘다
+const COLUMN_LAYOUTS: { query: string; columnCount: number }[] = [
+  { query: "(max-width: 950px)", columnCount: 2 },
+  { query: "(max-width: 1200px)", columnCount: 3 },
+];
+const WIDE_COLUMN_COUNT = 4;
 
 function useGalleryColumnCount(): number {
   const [columnCount, setColumnCount] = useState(WIDE_COLUMN_COUNT);
 
   useEffect(() => {
-    const narrowLayout = window.matchMedia(NARROW_LAYOUT_QUERY);
-    const updateColumnCount = () => setColumnCount(narrowLayout.matches ? NARROW_COLUMN_COUNT : WIDE_COLUMN_COUNT);
+    const layouts = COLUMN_LAYOUTS.map((layout) => ({ ...layout, media: window.matchMedia(layout.query) }));
+    const updateColumnCount = () => {
+      setColumnCount(layouts.find((layout) => layout.media.matches)?.columnCount ?? WIDE_COLUMN_COUNT);
+    };
 
     updateColumnCount();
-    narrowLayout.addEventListener("change", updateColumnCount);
-    return () => narrowLayout.removeEventListener("change", updateColumnCount);
+    layouts.forEach((layout) => layout.media.addEventListener("change", updateColumnCount));
+    return () => layouts.forEach((layout) => layout.media.removeEventListener("change", updateColumnCount));
   }, []);
 
   return columnCount;
+}
+
+type BackendTag = { id: string; name: string };
+
+/** 태그 id를 화면 이름으로 바꾸는 사전 — 불러오지 못해도 id 그대로 보여 주며 탐색은 계속된다 */
+function useTagNames(): TagNames {
+  const [tagNames, setTagNames] = useState<TagNames>(new Map());
+
+  useEffect(() => {
+    let isCancelled = false;
+    allItems<BackendTag>("/tags")
+      .then((tags) => {
+        if (!isCancelled) setTagNames(new Map(tags.map((tag) => [tag.id, tag.name])));
+      })
+      .catch(() => undefined);
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  return tagNames;
 }
 
 // 순위를 왼쪽부터 한 칸씩 번갈아 담아, 1·2·3위가 첫 줄에 나란히 오게 한다
@@ -54,11 +74,7 @@ function RankedGallery({ photos: rankedPhotos, renderCard }: RankedGalleryProps)
     <div className={styles.rankedColumns}>
       {distributeByRank(rankedPhotos, columnCount).map((column, columnIndex) => (
         <div key={columnIndex} className={styles.rankedColumn}>
-          {column.map(({ photo, rank }) => (
-            <div key={photo.id} className={CARD_SHAPE_CLASSES[rank % CARD_SHAPE_CLASSES.length]}>
-              {renderCard(photo, rank)}
-            </div>
-          ))}
+          {column.map(({ photo, rank }) => renderCard(photo, rank))}
         </div>
       ))}
     </div>
@@ -95,22 +111,30 @@ export function ExploreView({
   onToggleTrip,
   onCredits,
 }: Props) {
-  const [filter, setFilter] = useState<string>("전체"),
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([]),
+    [isTasteOnly, setIsTasteOnly] = useState(false),
     [query, setQuery] = useState(""),
     [sort, setSort] = useState<"all" | "popular">("all"),
     [uploadOpen, setUploadOpen] = useState(false);
+  const tagNames = useTagNames();
   const likedIds = new Set(likes);
   const countLikes = (id: string) => countPhotoLikes(id, [...scenes, ...photos]);
   const filtered = [...scenes, ...photos].filter(
-    (p) =>
-      (filter === "전체" ||
-        filter === p.category ||
-        (filter === "내 취향" && tastes.includes(p.category))) &&
-      [p.location, p.displayTitle, p.category, ...p.tags]
-        .join(" ")
-        .includes(query.trim()),
+    (photo) =>
+      matchesSearch(photo, query, tagNames) &&
+      hasAllLabels(photo, selectedLabels, tagNames) &&
+      (!isTasteOnly || tastes.includes(photo.category)),
   );
   if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
+  const relatedChips = buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]);
+  const hasRefinement = selectedLabels.length > 0 || isTasteOnly;
+
+  const addLabel = (label: string) => setSelectedLabels((labels) => [...labels, label]);
+  const removeLabel = (label: string) => setSelectedLabels((labels) => labels.filter((selected) => selected !== label));
+  const resetRefinement = () => {
+    setSelectedLabels([]);
+    setIsTasteOnly(false);
+  };
 
   const renderPhotoCard = (photo: Photo, index: number) => (
     <PhotoCard
@@ -130,21 +154,7 @@ export function ExploreView({
 
   return (
     <main className="page-shell">
-      <header className={styles.head}>
-        <div className={styles.folio}>
-          <span>DONGHAE FIELD JOURNAL</span>
-          <span>VOL. 01 &nbsp; / &nbsp; PHOTO ARCHIVE</span>
-        </div>
-        <div className={styles.intro}>
-          <div>
-            <small className="eyebrow">01 &nbsp; / &nbsp; DISCOVER</small>
-            <h1>
-              동해의 장면들<span>.</span>
-            </h1>
-            <p>마음에 드는 사진을 열고, 그 장소에서 여행을 시작하세요.</p>
-          </div>
-        </div>
-      </header>
+      <h1 className="sr-only">동해 사진 탐색</h1>
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">
@@ -155,19 +165,7 @@ export function ExploreView({
             <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
           </button>
         </div>
-        <div className="gallery-controls">
-          <div className="filter-row">
-            {[...categories, ...(tastes.length ? ["내 취향"] : [])].map((c) => (
-              <button
-                key={c}
-                aria-pressed={filter === c}
-                className={`filter-chip ${filter === c ? "is-active" : ""}`}
-                onClick={() => setFilter(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+        <div className={styles.searchBlock}>
           <label className="search-field">
             <Search />
             <input
@@ -182,9 +180,19 @@ export function ExploreView({
               </button>
             )}
           </label>
+          <RefineChips
+            selectedLabels={selectedLabels}
+            relatedChips={relatedChips}
+            hasRefinement={hasRefinement}
+            showTasteChip={tastes.length > 0}
+            isTasteOnly={isTasteOnly}
+            onToggleTaste={() => setIsTasteOnly((isOn) => !isOn)}
+            onAddLabel={addLabel}
+            onRemoveLabel={removeLabel}
+            onReset={resetRefinement}
+          />
         </div>
         <div className={styles.index}>
-          <span>PHOTOGRAPHIC INDEX</span>
           <span aria-live="polite">
             {filtered.length.toString().padStart(2, "0")} 장면
           </span>
@@ -203,7 +211,7 @@ export function ExploreView({
               className="button-quiet"
               onClick={() => {
                 setQuery("");
-                setFilter("전체");
+                resetRefinement();
               }}
             >
               전체 사진 보기
@@ -213,7 +221,7 @@ export function ExploreView({
       </section>
       {uploadOpen && <SceneUpload photos={photos} onClose={() => setUploadOpen(false)} onPost={async (scene, file) => {
         await onPost(scene, file);
-        setFilter("전체");
+        resetRefinement();
         setQuery("");
         setSort("all");
       }} />}
@@ -222,5 +230,72 @@ export function ExploreView({
         <button onClick={onCredits}>사진 출처와 이용조건</button>
       </footer>
     </main>
+  );
+}
+
+type RefineChipsProps = {
+  selectedLabels: string[];
+  relatedChips: RefineChip[];
+  hasRefinement: boolean;
+  showTasteChip: boolean;
+  isTasteOnly: boolean;
+  onToggleTaste: () => void;
+  onAddLabel: (label: string) => void;
+  onRemoveLabel: (label: string) => void;
+  onReset: () => void;
+};
+
+/** 검색어 아래 칩: 고른 칩(누르면 빠짐) → 지금 결과에서 더 좁혀 갈 수 있는 연관 칩 순서로 놓는다 */
+function RefineChips({
+  selectedLabels,
+  relatedChips,
+  hasRefinement,
+  showTasteChip,
+  isTasteOnly,
+  onToggleTaste,
+  onAddLabel,
+  onRemoveLabel,
+  onReset,
+}: RefineChipsProps) {
+  return (
+    <div className={styles.refineChips} role="group" aria-label="사진 좁혀 보기">
+      <button type="button" className={styles.refineChip} aria-pressed={!hasRefinement} onClick={onReset}>
+        전체
+      </button>
+      {showTasteChip && (
+        <button type="button" className={styles.refineChip} aria-pressed={isTasteOnly} onClick={onToggleTaste}>
+          내 취향
+        </button>
+      )}
+      {selectedLabels.map((label) => (
+        <button
+          key={`selected-${label}`}
+          type="button"
+          className={styles.refineChip}
+          aria-pressed="true"
+          aria-label={`${label} 조건 빼기`}
+          onClick={() => onRemoveLabel(label)}
+        >
+          {label} <X size={12} aria-hidden="true" />
+        </button>
+      ))}
+      {relatedChips.map((chip) => (
+        <button
+          key={chip.label}
+          type="button"
+          className={styles.refineChip}
+          aria-pressed="false"
+          onClick={() => onAddLabel(chip.label)}
+        >
+          {chip.thumbnail && (
+            // 작은 미리보기라 next/image 최적화 없이 바로 쓴다
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className={styles.refineThumbnail} src={chip.thumbnail} alt="" loading="lazy" />
+          )}
+          {chip.label}
+          <span className={styles.refineCount}>{chip.photoCount}</span>
+        </button>
+      ))}
+    </div>
   );
 }
