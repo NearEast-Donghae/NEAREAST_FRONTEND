@@ -1,0 +1,16 @@
+.field { display: grid; gap: 6px; font-size: 13px; }
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ffffff44;
+  border-radius: 4px;
+  background: #121410;
+  color: inherit;
+  color-scheme: dark;
+}
+.field input::placeholder { color: #7f8276; }
+.field input:focus-visible { outline: 2px solid var(--near-accent); outline-offset: 1px; }
+.field input[aria-invalid="true"] { border-color: #ffc4bd; }
+.hint { color: #b1b4a6; font-size: 12px; }
+.error { color: #ffc4bd; font-size: 12px; }

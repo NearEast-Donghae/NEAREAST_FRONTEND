@@ -6,7 +6,12 @@ import { ExploreView } from "./explore-view";
 import { MapView } from "./map-view";
 import { PlannerView } from "./planner-view";
 import { SavedView, type SavedTab } from "./saved-view";
-import { AccountPreview } from "./account-preview";
+import { AccountDialog } from "./account-dialog";
+import type { AccountMode } from "@/lib/account-form";
+import { MyPageView } from "./my-page-view";
+import { LoginRequiredView } from "./login-required-view";
+import { fetchCurrentUser, logout, type AuthUser } from "@/lib/api/auth-api";
+import { ApiError, NetworkError } from "@/lib/api/api-client";
 import type { PersonalPhoto } from "./personal-photos";
 import { PhotoDetailDialog } from "./photo-detail-dialog";
 import { CreditsDialog } from "./credits-dialog";
@@ -45,7 +50,72 @@ export function NeareastApp() {
     [scenes, setScenes] = useState<Photo[]>([]),
     [demo, setDemo] = useState(false),
     [pending, setPending] = useState<null | (() => void)>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [accountInitialMode, setAccountInitialMode] = useState<AccountMode>("login");
+  const [isSessionChecked, setIsSessionChecked] = useState(false);
   const notice = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    fetchCurrentUser()
+      .then(setCurrentUser)
+      .catch((error: unknown) => {
+        // 백엔드가 꺼져 있어도 로그인 없이 둘러볼 수 있어야 하므로 비로그인으로 시작한다
+        const isServerUnavailable = error instanceof NetworkError || error instanceof ApiError;
+        if (!isServerUnavailable) throw error;
+      })
+      .finally(() => setIsSessionChecked(true));
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      // 세션이 이미 만료됐다면(401) 화면에서도 로그아웃 처리만 하면 된다
+      const isAlreadyLoggedOut = error instanceof ApiError && error.status === 401;
+      if (!isAlreadyLoggedOut) {
+        window.alert("로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+    }
+    signOutOnScreen();
+  };
+
+  // 로그아웃·탈퇴 뒤에는 로그인한 사람만 볼 수 있는 마이페이지에 머물지 않게 한다
+  function signOutOnScreen() {
+    setCurrentUser(null);
+    setSection((currentSection) => (currentSection === "mypage" ? "explore" : currentSection));
+  }
+
+  function openAccountDialog(mode: AccountMode = "login") {
+    setAccountInitialMode(mode);
+    setAccountOpen(true);
+  }
+
+  const isLoggedIn = currentUser !== null;
+
+  // 로그인 여부를 확인하는 동안에는 안내 화면이 잠깐 보였다 사라지지 않게 아무것도 그리지 않는다
+  function renderLoginRequired(title: string, description: string) {
+    if (!isSessionChecked) return null;
+    return (
+      <LoginRequiredView
+        title={title}
+        description={description}
+        onLogin={() => openAccountDialog("login")}
+        onSignup={() => openAccountDialog("signup")}
+      />
+    );
+  }
+
+  function openMyPage() {
+    setLanding(false);
+    nav("mypage");
+  }
+
+  function handleAccountDeleted() {
+    signOutOnScreen();
+    window.alert("탈퇴가 끝났어요. 그동안 NEAREAST와 함께해 주셔서 고마워요.");
+  }
+
   const sceneUrls = useRef(new Set<string>());
   useEffect(() => {
     const urls = sceneUrls.current;
@@ -59,7 +129,8 @@ export function NeareastApp() {
     if (!pending && notice.current?.open) notice.current.close();
   }, [pending]);
   function guard(fn: () => void) {
-    if (demo) fn();
+    const canUseMemberFeatures = demo || currentUser !== null;
+    if (canUseMemberFeatures) fn();
     else setPending(() => fn);
   }
   function nav(next: SectionId) {
@@ -96,14 +167,27 @@ export function NeareastApp() {
     savedPlaces = [...samePlace(saved), ...scenes.filter((p) => saved.includes(p.id)).map((p) => p.id)];
   return (
     <>
-    {landing ? <CinematicLanding onStart={() => setLanding(false)} onAccount={() => setAccountOpen(true)} /> : (
+    {landing ? <CinematicLanding
+      userNickname={currentUser?.nickname ?? null}
+      onStart={() => setLanding(false)}
+      canSignupStart={isSessionChecked && currentUser === null}
+      onSignupStart={() => openAccountDialog("signup")}
+      onAccount={() => openAccountDialog()}
+      onLogout={handleLogout}
+      onOpenMyPage={openMyPage}
+    /> : (
     <div className="app-frame">
       <SiteHeader
         active={section}
         selectedCount={trip.photoIds.length}
+        userNickname={currentUser?.nickname ?? null}
         onNavigate={nav}
-        onAccount={() => setAccountOpen(true)}
+        onAccount={() => openAccountDialog()}
+        onLogout={handleLogout}
+        onOpenMyPage={openMyPage}
       />
+      {/* 탭을 바꿀 때마다 새 화면이 부드럽게 떠오르도록 key로 다시 그린다 */}
+      <div key={section} className="section-transition">
       {section === "explore" && (
         <ExploreView
           savedIds={savedPlaces}
@@ -121,11 +205,14 @@ export function NeareastApp() {
           onOpenPhoto={setDetail}
           onToggleSave={save}
           onToggleTrip={add}
-          onNavigate={nav}
           onCredits={() => setCredits(true)}
         />
       )}
-      {section === "map" && (
+      {section === "map" && !isLoggedIn && renderLoginRequired(
+        "지도는 로그인 후 이용할 수 있어요",
+        "사진 속 장소를 동해 지도에서 찾아보고, 마음에 드는 곳을 여행에 담을 수 있어요.",
+      )}
+      {section === "map" && isLoggedIn && (
         <MapView
           likes={likes}
           saved={savedPlaces}
@@ -139,24 +226,26 @@ export function NeareastApp() {
           onToggleTrip={add}
         />
       )}
-      {section === "planner" && (
+      {section === "planner" && !isLoggedIn && renderLoginRequired(
+        "Neary는 로그인 후 이용할 수 있어요",
+        "Neary와 나눈 대화와 함께 짠 여행 일정은 계정에 저장돼요. 로그인하면 바로 이어서 이야기할 수 있어요.",
+      )}
+      {section === "planner" && isLoggedIn && (
         <PlannerView
-          trip={trip}
-          setTrip={setTrip}
-          preferred={[
-            ...tastes,
-            ...photos
-              .filter((p) => likes.includes(p.id) || saved.includes(p.id))
-              .map((p) => p.category),
-            ...scenes
-              .filter((p) => likes.includes(p.id) || saved.includes(p.id))
-              .map((p) => p.category),
-          ]}
-          onSave={() => {
-            setPlans((cur) => [trip, ...cur.filter((p) => p.id !== trip.id)]);
+          currentUser={currentUser}
+          onRequestLogin={() => openAccountDialog()}
+          onOpenSaved={() => {
             setTab("trips");
+            nav("saved");
           }}
-          saved={plans.includes(trip)}
+        />
+      )}
+      {section === "mypage" && currentUser && (
+        <MyPageView
+          currentUser={currentUser}
+          onUserUpdated={setCurrentUser}
+          onLogout={handleLogout}
+          onAccountDeleted={handleAccountDeleted}
         />
       )}
       {section === "saved" && (
@@ -193,6 +282,7 @@ export function NeareastApp() {
           }}
         />
       )}
+      </div>
       {section !== "explore" && section !== "planner" && (
         <footer className="compact-footer">
           <span>NEAREAST / 동해 여행 기록</span>
@@ -254,14 +344,17 @@ export function NeareastApp() {
     </div>
     )}
     {accountOpen && (
-      <AccountPreview
+      <AccountDialog
+        initialMode={accountInitialMode}
         tastes={tastes}
         onClose={() => setAccountOpen(false)}
+        onAuthenticated={setCurrentUser}
         onDone={(selection) => {
           if (selection) setTastes(selection);
           setAccountOpen(false);
+          // 첫 화면에서 로그인했을 때만 사진 탐색으로 보내고, 지도·Neary 등에서 로그인하면 그 화면에 그대로 머문다
+          if (landing) nav("explore");
           setLanding(false);
-          nav("explore");
         }}
       />
     )}

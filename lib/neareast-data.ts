@@ -1,7 +1,7 @@
 import creditsJson from "@/public/neareast/credits.json"
 
 export type PhotoCategory = "바다" | "철도" | "마을" | "겨울"
-export type SectionId = "explore" | "map" | "planner" | "saved"
+export type SectionId = "explore" | "map" | "planner" | "saved" | "mypage"
 
 export type PhotoCredit = {
   id: string
