@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
 import { SceneUpload } from "./scene-upload";
+import { SimilarPhotos } from "./similar-photos";
 import {
   categories,
   type Photo,
@@ -78,6 +79,7 @@ type Props = {
   onOpenPhoto: (p: Photo) => void;
   onToggleSave: (p: Photo) => void;
   onToggleTrip: (p: Photo) => void;
+  similarToTrip: Photo[];
   onCredits: () => void;
 };
 export function ExploreView({
@@ -94,6 +96,7 @@ export function ExploreView({
   onToggleSave,
   onToggleTrip,
   onCredits,
+  similarToTrip,
 }: Props) {
   const [filter, setFilter] = useState<string>("전체"),
     [query, setQuery] = useState(""),
@@ -145,6 +148,7 @@ export function ExploreView({
           </div>
         </div>
       </header>
+      <SimilarPhotos title="담은 장면과 닮은 사진" photos={similarToTrip} layout="row" onOpen={onOpenPhoto} />
       <section aria-label="동해 사진 갤러리">
         <div className={styles.galleryTools}>
           <div className="filter-row" role="group" aria-label="사진 정렬">

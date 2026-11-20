@@ -202,9 +202,9 @@ function WithdrawalSection({ onAccountDeleted }: Pick<MyPageViewProps, "onAccoun
     <section className={`${styles.section} ${styles.dangerSection}`} aria-labelledby="my-page-withdrawal-title">
       <div className={styles.sectionHeading}>
         <h2 id="my-page-withdrawal-title">회원 탈퇴</h2>
-        <p>회원 탈퇴는 준비 중이에요. 현재 계정과 저장된 기록은 유지돼요.</p>
+        <p>계정과 Neary 대화, 저장한 일정·사진, 올린 사진이 모두 지워지고 되돌릴 수 없어요.</p>
       </div>
-      <button type="button" className={styles.dangerButton} disabled title="회원 탈퇴는 준비 중이에요" onClick={() => setIsConfirmOpen(true)}>회원 탈퇴</button>
+      <button type="button" className={styles.dangerButton} onClick={() => setIsConfirmOpen(true)}>회원 탈퇴</button>
       {isConfirmOpen && (
         <WithdrawalDialog onClose={() => setIsConfirmOpen(false)} onAccountDeleted={onAccountDeleted} />
       )}
@@ -240,7 +240,7 @@ function WithdrawalDialog({ onClose, onAccountDeleted }: { onClose: () => void; 
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="withdrawal-dialog-title" onClose={onClose}>
       <h2 id="withdrawal-dialog-title">정말 탈퇴할까요?</h2>
-      <p>계정, Neary 대화, 저장한 일정과 장소가 모두 지워져요. 지운 정보는 되돌릴 수 없어요.</p>
+      <p>계정, Neary 대화, 저장한 일정과 사진, 직접 올린 사진이 모두 지워져요. 지운 정보는 되돌릴 수 없어요.</p>
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <FormField
           name="withdrawalConfirm"

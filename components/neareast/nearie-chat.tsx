@@ -253,7 +253,7 @@ export function NearieChat({
           <MessageBubble key={`neary-${index}`} message={{id:`neary-${index}`,author:"neary",text:turn.answer,sentAt:turn.answeredAt ? new Date(turn.answeredAt) : undefined}} hideTime={!turn.answeredAt} />,
         ])}
         {busy && activeRequest && <MessageBubble message={{id:"active",author:"user",text:activeRequest}} hideTime />}
-        {busy && <TypingIndicator label="장소와 이동 경로를 확인하고 있어요" />}
+        {busy && <TypingIndicator />}
         {error && <div role="alert" className={s.inlineCard}><p>{error}</p></div>}
         {itinerary && !isItineraryOpen && !busy && <button type="button" className={s.reopenButton} onClick={() => setIsItineraryOpen(true)}>
           {pending ? "제안된 일정 확인하기" : "저장된 일정 다시 보기"} <ArrowRight size={14} aria-hidden="true" />
@@ -312,15 +312,38 @@ function MessageBubble({ message, hideTime = false }: { message: ChatMessage; hi
   );
 }
 
-function TypingIndicator({ label }: { label: string }) {
+// 계획을 만드는 동안 Neary가 하고 있을 법한 일을 차례로 보여 준다
+const THINKING_LINES = [
+  "Neary가 주변을 둘러보고 있어요",
+  "Neary가 바다 쪽으로 총총 걸어가 보고 있어요",
+  "Neary가 빛이 예쁜 시간을 손꼽아 세고 있어요",
+  "Neary가 기차 시간표를 뒤적이고 있어요",
+  "Neary가 걷기 좋은 길을 골라 보고 있어요",
+  "Neary가 지도 위에 동선을 그려 보고 있어요",
+];
+const THINKING_LINE_INTERVAL_MS = 3200;
+
+function TypingIndicator() {
+  const [lineIndex, setLineIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setLineIndex((current) => (current + 1) % THINKING_LINES.length),
+      THINKING_LINE_INTERVAL_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
-    <div className={`${s.messageRow} ${s.nearyRow}`} role="status">
-      <NearyAvatar />
+    <div className={`${s.messageRow} ${s.nearyRow}`}>
+      <span className={s.lookingAround}><NearyAvatar /></span>
       <div className={s.messageBody}>
         <span className={s.author}>NEARY</span>
-        <div className={`${s.bubble} ${s.typing}`}>
-          <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
-          <span>{label}</span>
+        {/* 문구가 바뀔 때마다 다시 읽지 않도록, 화면 낭독기에는 한 번만 알린다 */}
+        <span className="sr-only" role="status">Neary가 일정을 준비하고 있어요</span>
+        <div className={`${s.bubble} ${s.typing}`} aria-hidden="true">
+          <span key={lineIndex} className={s.thinkingLine}>{THINKING_LINES[lineIndex]}</span>
+          <i /><i /><i />
         </div>
       </div>
     </div>
