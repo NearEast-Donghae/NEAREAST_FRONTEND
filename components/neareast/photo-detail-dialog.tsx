@@ -49,7 +49,6 @@ export function PhotoDetailDialog({ photo, liked, onLike, saved, selected, onClo
             <span className="detail-image-label">{photo.provider} · {photo.photographer}</span>
           </div>
           <section className="detail-info">
-            <div className="detail-eyebrow">NEAREAST / PHOTO JOURNAL</div>
             <span className="detail-category">{photo.category}의 장면</span>
             <h2>{photo.displayTitle}</h2>
             <p className="detail-description">{photo.description}</p>

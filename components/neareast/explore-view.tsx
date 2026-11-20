@@ -34,16 +34,23 @@ function useGalleryColumnCount(): number {
   return columnCount;
 }
 
-// 한꺼번에 화면에 들어온 카드끼리는 이 간격으로 차례차례 떠오른다 (너무 늦지 않게 8장까지만 늘린다)
-const REVEAL_STAGGER_MS = 55;
-const MAX_STAGGER_STEPS = 8;
+// 한꺼번에 들어온 카드끼리는 이 간격으로 차례차례 떠오른다.
+// 늦게 나타나는 카드가 빈칸처럼 보이지 않도록 간격은 짧게, 최대 4단계까지만 늘린다
+const REVEAL_STAGGER_MS = 40;
+const MAX_STAGGER_STEPS = 4;
+// 화면 아래 이만큼 앞에서 미리 나타나기 시작해, 스크롤해 들어올 때는 이미 거의 다 보이게 한다
+const REVEAL_AHEAD_MARGIN = "0px 0px 240px 0px";
 
 /**
  * 스크롤해서 새로 들어온 카드에 data-revealed를 붙여 차례차례 떠오르게 한다.
  * class 대신 data 속성을 쓰는 이유: React가 className을 다시 그려도 지워지지 않아, 이미 나타난 카드가 다시 숨지 않는다.
  */
+// 카드는 처음부터 보이는 상태다(감시가 놓쳐도 빈칸이 생기지 않게).
+// 떠오르는 효과는 아직 화면 아래에 있는 카드에만 주고, 이미 화면에 보이는 카드는 깜빡이지 않게 그대로 둔다
 function revealCards(cards: HTMLElement[]): void {
-  cards.forEach((card, order) => {
+  const cardsBelowScreen = cards.filter((card) => !isInViewport(card));
+  showCardsImmediately(cards.filter(isInViewport));
+  cardsBelowScreen.forEach((card, order) => {
     card.style.setProperty("--reveal-delay", `${Math.min(order, MAX_STAGGER_STEPS) * REVEAL_STAGGER_MS}ms`);
     card.setAttribute("data-revealed", "");
   });
@@ -60,31 +67,43 @@ function isInViewport(card: HTMLElement): boolean {
   return box.top < window.innerHeight && box.bottom > 0;
 }
 
-function useRevealOnScroll(containerRef: RefObject<HTMLDivElement | null>, revealKey: string): void {
-  // 화면을 그리기 전에 실행해야, 정렬·칩을 바꾼 직후 지금 화면에 있는 카드들이 한순간도 빈칸으로 보이지 않는다
+function useRevealOnScroll(containerRef: RefObject<HTMLDivElement | null>): void {
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  // 화면 아래 카드는 스크롤해서 들어올 때(조금 앞에서부터) 차례차례 나타난다 — 감시는 화면이 있는 동안 하나만 둔다
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      const enteringCards = entries.filter((entry) => entry.isIntersecting).map((entry) => entry.target as HTMLElement);
+      revealCards(enteringCards);
+      enteringCards.forEach((card) => observer.unobserve(card));
+    }, { rootMargin: REVEAL_AHEAD_MARGIN });
+
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
+  }, []);
+
+  // 그릴 때마다 아직 표시하지 않은 카드를 살핀다.
+  // 좋아요 순에서 카드가 다른 열로 옮겨 가면 React가 새 카드를 만드는데, 이런 카드도 빠짐없이 나타나게 하기 위해서다.
+  // 화면을 그리기 전에 실행해야 지금 화면에 있는 카드가 한순간도 빈칸으로 보이지 않는다
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const hiddenCards = [...container.querySelectorAll<HTMLElement>(".photo-card:not([data-revealed])")];
-    const canObserve = "IntersectionObserver" in window;
-    if (!canObserve) {
-      hiddenCards.forEach((card) => card.setAttribute("data-revealed", ""));
+    const observer = observerRef.current;
+    if (!observer) {
+      showCardsImmediately(hiddenCards);
       return;
     }
 
     showCardsImmediately(hiddenCards.filter(isInViewport));
-
-    // 화면 아래 카드는 스크롤해서 들어올 때 차례차례 나타난다
-    const observer = new IntersectionObserver((entries) => {
-      const enteringCards = entries.filter((entry) => entry.isIntersecting).map((entry) => entry.target as HTMLElement);
-      revealCards(enteringCards);
-      enteringCards.forEach((card) => observer.unobserve(card));
-    }, { rootMargin: "0px 0px -40px 0px" });
-
     hiddenCards.filter((card) => !card.hasAttribute("data-revealed")).forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [containerRef, revealKey]);
+  });
 }
 
 type BackendTag = { id: string; name: string };
@@ -189,6 +208,8 @@ type Props = {
   onToggleTrip: (p: Photo) => void;
   similarToTrip: Photo[];
   onCredits: () => void;
+  /** 서버에서 사진을 받아 오는 중인지 — 받기 전에는 "일치하는 장면이 없어요" 대신 불러오는 중이라고 알린다 */
+  isLoading: boolean;
 };
 export function ExploreView({
   photos,
@@ -205,6 +226,7 @@ export function ExploreView({
   onToggleTrip,
   onCredits,
   similarToTrip,
+  isLoading,
 }: Props) {
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]),
     [isTasteOnly, setIsTasteOnly] = useState(false),
@@ -221,10 +243,11 @@ export function ExploreView({
       (!isTasteOnly || tastes.includes(photo.category)),
   );
   if (sort === "popular") filtered.sort((a, b) => countLikes(b.id) - countLikes(a.id));
-  const relatedChips = areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
+  // 사진을 아직 하나도 받지 못한 채 불러오는 중일 때만 — 다시 불러오는 동안 이미 보이던 사진은 그대로 둔다
+  const isWaitingForPhotos = isLoading && photos.length === 0 && scenes.length === 0;
+  const relatedChips =areTagNamesReady ? buildRelatedChips(filtered, tagNames, [...selectedLabels, query.trim()]) : [];
   const galleryRef = useRef<HTMLDivElement>(null);
-  // 정렬·검색·칩이 바뀌어 새 카드가 생기면 그 카드들도 화면에 들어올 때 떠오르게 다시 살핀다
-  useRevealOnScroll(galleryRef, `${sort}|${query}|${selectedLabels.join(",")}|${isTasteOnly}|${filtered.length}`);
+  useRevealOnScroll(galleryRef);
   const hasRefinement = selectedLabels.length > 0 || isTasteOnly;
 
   const addLabel = (label: string) => setSelectedLabels((labels) => [...labels, label]);
@@ -260,6 +283,9 @@ export function ExploreView({
             <button type="button" className={`filter-chip ${sort === "all" ? "is-active" : ""}`} aria-pressed={sort === "all"} onClick={() => setSort("all")}>전체 순서</button>
             <button type="button" className={`filter-chip ${sort === "popular" ? "is-active" : ""}`} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요 순</button>
           </div>
+          <button type="button" className={`button-primary ${styles.uploadButton}`} onClick={() => guard(() => setUploadOpen(true))}>
+            <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
+          </button>
         </div>
         <div className={styles.searchBlock}>
           <div className={styles.searchRow}>
@@ -277,9 +303,6 @@ export function ExploreView({
                 </button>
               )}
             </label>
-            <button type="button" className="button-primary" onClick={() => guard(() => setUploadOpen(true))}>
-              <ImagePlus size={16} aria-hidden="true" /> 나의 장면 올리기
-            </button>
           </div>
           <RefineChips
             selectedLabels={selectedLabels}
@@ -294,9 +317,11 @@ export function ExploreView({
           />
         </div>
         <div className={styles.index}>
-          <span aria-live="polite">
-            {filtered.length.toString().padStart(2, "0")} 장면
-          </span>
+          {!isWaitingForPhotos && (
+            <span aria-live="polite">
+              {filtered.length.toString().padStart(2, "0")} 장면
+            </span>
+          )}
         </div>
         <div ref={galleryRef}>
           {sort === "popular" ? (
@@ -307,7 +332,12 @@ export function ExploreView({
             </div>
           )}
         </div>
-        {!filtered.length && (
+        {isWaitingForPhotos && (
+          <div className="gallery-empty" role="status">
+            <strong>동해의 사진을 불러오고 있어요…</strong>
+          </div>
+        )}
+        {!filtered.length && !isWaitingForPhotos && (
           <div className="gallery-empty">
             <strong>일치하는 장면이 없어요.</strong>
             <button

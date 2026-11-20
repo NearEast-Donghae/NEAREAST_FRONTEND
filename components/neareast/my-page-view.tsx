@@ -31,7 +31,7 @@ export function MyPageView({ currentUser, onUserUpdated, onLogout, onAccountDele
   return (
     <main className={`page-shell ${styles.page}`}>
       <header className={styles.pageHeader}>
-        <span className="eyebrow">NEAREAST / 마이페이지</span>
+        <span className="eyebrow">마이페이지</span>
         <h1>{currentUser.nickname} 님의 계정</h1>
         <p>{currentUser.email}</p>
       </header>

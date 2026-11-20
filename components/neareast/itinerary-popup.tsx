@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import Image from "next/image";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Bookmark, Check, X } from "lucide-react";
 import type { Photo } from "@/lib/neareast-data";
 import type { Itinerary, RouteLeg, TimelineItem } from "@/lib/api/itinerary-api";
 import styles from "./itinerary-popup.module.css";
@@ -125,14 +125,17 @@ export function ItineraryPopup({ itinerary, photos, onClose, onOpenSaved, isSave
         </ol>
         {notice && <p>{notice}</p>}
         {assumptions?.map((assumption) => <p key={assumption}>{assumption}</p>)}
+        {/* 저장 여부는 누르는 버튼이 아니라 안내라서, 버튼 줄이 아닌 정보 쪽(확인 체크 바로 위)에 둔다 */}
+        <p className={`${styles.saveNotice} ${isSaved ? styles.saveNoticeDone : ""}`} role="status">
+          {isSaved
+            ? <><Check size={15} aria-hidden="true" /> 보관함에 저장됐어요</>
+            : <><Bookmark size={15} aria-hidden="true" /> 확정하면 보관함에 저장돼요</>}
+        </p>
         {onConfirm && <label className="integration-consent"><input type="checkbox" checked={accepted} onChange={(event) => onAcceptedChange(event.target.checked)} />예상 이동 시간과 날씨·출입·주차 등 미확인 조건을 확인했어요.</label>}
         {error && <p role="alert">{error}</p>}
       </div>
 
       <footer className={styles.actions}>
-        <span className={styles.savedState} role="status">
-          {isSaved ? <><Check size={16} aria-hidden="true" /> 보관함에 저장됐어요</> : "확정하면 보관함에 저장돼요"}
-        </span>
         {onConfirm && <button type="button" className="button-primary" disabled={!accepted || busy} onClick={onConfirm}>{busy ? "저장 중…" : "이 일정으로 할게"}</button>}
         <button type="button" className={styles.savedLink} onClick={onOpenSaved}>
           보관함 <ArrowRight size={16} aria-hidden="true" />
