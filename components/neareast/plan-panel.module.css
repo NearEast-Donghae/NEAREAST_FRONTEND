@@ -71,6 +71,9 @@
 .stats dt { color: #8f9184; font-size: 11px; }
 .stats dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+.adjustments { margin-bottom: 18px; padding: 12px 14px; border: 1px solid #c4cba266; border-radius: 12px; background: #c4cba214; }
+.adjustments p { margin: 0; color: #dfe5b8; font-size: 13px; line-height: 1.6; }
+.adjustments p + p { margin-top: 6px; }
 .changes { margin-bottom: 18px; padding: 12px 14px; border: 1px solid #d2b99166; border-radius: 12px; background: #d2b9911a; }
 .changes ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .changes p { margin: 0; color: #cfd1c3; font-size: 13px; }

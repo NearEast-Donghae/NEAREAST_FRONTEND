@@ -64,6 +64,8 @@ export type Proposal = {
   explanation?: string;
   needsInput?: string[];
   assumptions?: string[];
+  /** 일정을 맞추려고 양보하거나 뺀 것. 사용자가 먼저 알아야 하는 내용이다. */
+  adjustments?: string[];
   notice?: string;
   conditions?: Record<string, unknown>;
   totalTravelSeconds?: number;
@@ -75,7 +77,7 @@ export type Proposal = {
     stops?: PlanStop[];
     reasons?: string[];
     /** 식사 시간처럼 일정을 비워 둔 구간. */
-    breaks?: { label: string; startsAt: string; endsAt: string }[];
+    breaks?: { label: string; startsAt: string; endsAt: string; suggestions?: { placeId: string; name: string; straightMeters: number }[] }[];
     legs?: PlanLeg[];
   }[];
 };

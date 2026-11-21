@@ -21,7 +21,13 @@ export type PlanLegView = {
   /** 경로 API가 준 길. 이어진 선 여러 개이고 점은 [위도, 경도]다. 없으면 지도에 두 장소를 점선으로 잇는다. */
   path: [number, number][][] | null;
 };
-export type PlanBreakView = { label: string; startsAt: string; endsAt: string };
+export type PlanBreakView = {
+  label: string;
+  startsAt: string;
+  endsAt: string;
+  /** 그 시각에 있는 곳에서 걸어갈 만한 식당. 거리는 경로가 아니라 직선거리다. */
+  suggestions?: { placeId: string; name: string; straightMeters: number }[];
+};
 export type PlanDayView = { stops: PlanStopView[]; legs: PlanLegView[]; breaks: PlanBreakView[] };
 export type PlanView = {
   title: string;
@@ -35,6 +41,8 @@ export type PlanView = {
   explanation: string | null;
   notice: string | null;
   assumptions: string[];
+  /** 일정을 맞추려고 뺀 곳이나 줄인 시간. 접어 두지 않고 바로 보여 준다. */
+  adjustments: string[];
 };
 
 function legMode(mode: PlanLeg["mode"]): PlanLegView["mode"] {
@@ -106,7 +114,9 @@ export function toPlanView(proposal: Proposal | undefined, plan: ApiPlan | undef
     distanceMeters: legs.reduce((total, leg) => total + (leg.distanceMeters ?? 0), 0),
     explanation: source?.explanation ?? plan?.explanation ?? null,
     notice: source?.notice ?? null,
-    assumptions: source?.assumptions ?? [],
+    // 서버는 양보한 내용을 확인할 점 앞에도 넣어 준다. 화면에서는 한 번만 보여 준다.
+    assumptions: (source?.assumptions ?? []).filter((assumption) => !(source?.adjustments ?? []).includes(assumption)),
+    adjustments: source?.adjustments ?? [],
   };
 }
 

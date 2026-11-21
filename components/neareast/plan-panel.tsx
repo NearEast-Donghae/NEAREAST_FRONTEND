@@ -66,7 +66,7 @@ type Row =
   | { type: "endpoint"; key: string; label: "출발" | "도착"; name: string; time: string }
   | { type: "leg"; key: string; leg: PlanLegView }
   | { type: "stop"; key: string; stop: PlanStopView }
-  | { type: "break"; key: string; label: string; time: string };
+  | { type: "break"; key: string; label: string; time: string; restaurants: string[] };
 
 /**
  * 하루의 일정을 시간순의 줄로 편다: 출발 → 이동 → 장소 → … → 도착. 비워 둔 식사 시간은 그 시각의 자리에 끼운다.
@@ -106,7 +106,8 @@ function dayRows(day: PlanDayView, dayIndex: number, placeName: (placeId: string
     }
   }
   for (const pause of day.breaks) {
-    const row: Row = { type: "break", key: `break-${dayIndex}-${pause.startsAt}`, label: pause.label, time: `${clock(pause.startsAt)}–${clock(pause.endsAt)}` };
+    const restaurants = (pause.suggestions ?? []).map((restaurant) => `${restaurant.name} (직선 ${formatDistance(restaurant.straightMeters)})`);
+    const row: Row = { type: "break", key: `break-${dayIndex}-${pause.startsAt}`, label: pause.label, time: `${clock(pause.startsAt)}–${clock(pause.endsAt)}`, restaurants };
     const after = rows.findIndex((candidate) => candidate.type === "stop" && Date.parse(candidate.stop.arrivalAt) >= Date.parse(pause.endsAt));
     if (after === -1) rows.push(row);
     else rows.splice(rows[after - 1]?.type === "leg" ? after - 1 : after, 0, row);
@@ -190,6 +191,12 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
           <div><dt>이동 거리</dt><dd>{view.distanceMeters > 0 ? formatDistance(view.distanceMeters) : "–"}</dd></div>
         </dl>
 
+        {view.adjustments.length > 0 && (
+          <section className={s.adjustments} aria-label="일정을 맞추며 바꾼 점">
+            {view.adjustments.map((adjustment) => <p key={adjustment}>{adjustment}</p>)}
+          </section>
+        )}
+
         {kind === "revision" && (
           <section className={s.changes} aria-label="바뀌는 점">
             <h3>바뀌는 점</h3>
@@ -205,7 +212,7 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
             <ol className={s.timeline}>
               {dayRows(day, dayIndex, placeName).map((row) => {
                 if (row.type === "leg") return <li key={row.key} className={s.leg}><span aria-hidden="true" /><small>{describeLeg(row.leg)}</small></li>;
-                if (row.type === "break") return <li key={row.key} className={s.pause}><time>{row.time}</time><div><strong>{row.label}</strong><small>일정을 비워 뒀어요</small></div></li>;
+                if (row.type === "break") return <li key={row.key} className={s.pause}><time>{row.time}</time><div><strong>{row.label}</strong><small>일정을 비워 뒀어요</small>{row.restaurants.length > 0 && <small>가까운 식당: {row.restaurants.join(" · ")}</small>}</div></li>;
                 if (row.type === "endpoint") return <li key={row.key} className={s.endpoint}><time>{row.time}</time><div><strong>{row.name}</strong><small>{row.label}</small></div></li>;
                 const { stop } = row;
                 const event = eventAt(stop.placeId, stop.arrivalAt);
