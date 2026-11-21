@@ -18,8 +18,8 @@ export type PlanLegView = {
   distanceMeters: number | null;
   departureAt: string | null;
   arrivalAt: string | null;
-  /** 경로 API가 준 길([위도, 경도]). 없으면 지도에 두 장소를 점선으로 잇는다. */
-  path: [number, number][] | null;
+  /** 경로 API가 준 길. 이어진 선 여러 개이고 점은 [위도, 경도]다. 없으면 지도에 두 장소를 점선으로 잇는다. */
+  path: [number, number][][] | null;
 };
 export type PlanBreakView = { label: string; startsAt: string; endsAt: string };
 export type PlanDayView = { stops: PlanStopView[]; legs: PlanLegView[]; breaks: PlanBreakView[] };
@@ -42,12 +42,20 @@ function legMode(mode: PlanLeg["mode"]): PlanLegView["mode"] {
   return mode === "unknown" ? "unknown" : "transit";
 }
 
-function legPath(leg: PlanLeg): [number, number][] | null {
-  const coordinates = leg.geometry?.coordinates ?? [];
-  const path = coordinates
-    .filter((point) => point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))
-    .map((point): [number, number] => [point[1], point[0]]);
-  return path.length >= 2 ? path : null;
+function isPoint(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
+}
+
+/**
+ * 경로 API의 길을 지도에 그릴 선들로 옮긴다.
+ * 자동차·도보 경로는 구간별 선의 묶음(MultiLineString)으로, 예전 자료는 선 하나(LineString)로 온다.
+ */
+function legPath(leg: PlanLeg): [number, number][][] | null {
+  const coordinates: unknown[] = leg.geometry?.coordinates ?? [];
+  const lines = (coordinates.every(isPoint) ? [coordinates] : coordinates)
+    .map((line) => (Array.isArray(line) ? line.filter(isPoint).map((point): [number, number] => [point[1], point[0]]) : []))
+    .filter((line) => line.length >= 2);
+  return lines.length > 0 ? lines : null;
 }
 
 function text(value: unknown): string | null {

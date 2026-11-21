@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { ImagePlus, Search, X } from "lucide-react";
 import { PhotoCard } from "./photo-card";
 import { PromoCard } from "./promo-card";
-import { activePromotions, mixPromotions, type FeedItem } from "@/lib/promotions";
+import { activePromotions, mixPromotions, type FeedItem, type Promotion } from "@/lib/promotions";
 import { SceneUpload } from "./scene-upload";
 import type { Photo, PhotoCategory } from "@/lib/neareast-data";
 import { allItems } from "@/lib/neareast-api";
@@ -256,7 +256,14 @@ export function ExploreView({
   const columnCount = useGalleryColumnCount();
   const feed = mixPromotions(filtered, activePromotions(new Date()), columnCount, sort === "popular" ? "rows" : "columns");
   const renderFeedItem = (item: FeedItem<Photo>) =>
-    item.kind === "promotion" ? <PromoCard key={item.key} promotion={item.promotion} /> : renderPhotoCard(item.photo, item.index);
+    item.kind === "promotion" ? renderPromoCard(item.key, item.promotion) : renderPhotoCard(item.photo, item.index);
+  // 행사는 행사장의 사진으로 여행에 담는다. 일정은 사진의 장소로 짜이기 때문이다.
+  const renderPromoCard = (key: string, promotion: Promotion) => {
+    const venuePhotos = photos.filter((photo) => photo.placeId === promotion.venuePlaceId && photo.routeCoordinatesAvailable !== false);
+    const collected = venuePhotos.find((photo) => selectedIds.includes(photo.id));
+    const venuePhoto = collected ?? venuePhotos[0];
+    return <PromoCard key={key} promotion={promotion} isInTrip={!!collected} onToggleTrip={venuePhoto ? () => onToggleTrip(venuePhoto) : undefined} />;
+  };
 
   const renderPhotoCard = (photo: Photo, index: number) => (
     <PhotoCard

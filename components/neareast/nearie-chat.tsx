@@ -148,6 +148,7 @@ export function NearieChat({
   const [isPlanOpen, setIsPlanOpen] = useState(!!trip.id),
     [planError, setPlanError] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
+  const [isPlanRequest, setIsPlanRequest] = useState(false);
   const [activeRequest, setActiveRequest] = useState("");
   const [isSessionsOpen, setIsSessionsOpen] = useState(false),
     [conversations, setConversations] = useState<NearyConversation[] | null>(null),
@@ -533,15 +534,13 @@ export function NearieChat({
       { id: started.userMessageId ?? newId(), author: "user", text: userText, sentAt: requestStartedAt.current },
     ]);
     setActiveRequest("");
-    // 새로 말을 걸었으므로 앞서 받은 제안은 지난 제안이 된다.
-    setPending(null);
-    setProposalStates({});
+    // 보고 있던 제안은 그대로 둔다. 고쳐 달라고 할 때마다 일정이 사라지면 무엇을 고치는지 볼 수 없다.
+    // 새 제안이 오면 그때 바뀐다.
     const turn = started.status === "running" ? await waitForTurn(conversation, started.turnId, isCurrent) : started;
     if (!turn || !isCurrent()) return;
     await finishTurn(turn, sentPhotoIds, "always", isCurrent);
   }
   async function askPlanner(userText: string) {
-    setPending(null);
     const clientRequestId = newId();
     const job = trip.id
       ? await api<Job>(
@@ -671,7 +670,8 @@ export function NearieChat({
   const planView = proposedView ?? confirmedView;
   // 확정해 둔 일정이 열려 있는 채로 받은 제안은 그 일정의 수정안이다.
   const planKind: PlanKind = !proposedView ? "confirmed" : trip.id ? "revision" : "proposal";
-  const isRevising = !!trip.id && !pending && (busy || Object.values(proposalStates).includes("making"));
+  // 일정 화면에서 보낸 요청에 답하고 있거나, 새 제안을 만들고 있는 동안이다.
+  const isRevising = (busy && isPlanRequest) || Object.values(proposalStates).includes("making");
   function keepConfirmedPlan() {
     setPending(null);
     setProposalStates({});
@@ -780,7 +780,10 @@ export function NearieChat({
           accepted={accepted} onAcceptedChange={setAccepted} onConfirm={() => void confirm()} onKeepConfirmed={keepConfirmedPlan}
           isRevising={isRevising} busy={busy} error={planError}
           onClose={() => setIsPlanOpen(false)} onOpenSaved={onOpenSaved}
-          onAsk={(request) => void send(request)} onDraft={draftRequest} />
+          onAsk={(request) => {
+            setIsPlanRequest(true);
+            void send(request).finally(() => setIsPlanRequest(false));
+          }} onDraft={draftRequest} />
       </div>
     )}
     </>

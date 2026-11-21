@@ -63,7 +63,7 @@
   font-weight: 700;
   box-shadow: 0 2px 8px #00000080;
 }
-.pinEndpoint { width: auto; min-width: 30px; padding: 0 8px; border-radius: 15px; background: #171914; color: #dfe5b8; border-color: #dfe5b8; font-size: 11px; white-space: nowrap; transform: translateX(-25%); }
+.pinEndpoint { width: max-content; min-width: 30px; padding: 0 8px; border-radius: 15px; background: #171914; color: #dfe5b8; border-color: #dfe5b8; font-size: 11px; white-space: nowrap; transform: translateX(calc(15px - 50%)); }
 .mapNote { margin: 6px 2px 0; color: #8f9184; font-size: 11px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 18px; }
@@ -87,6 +87,8 @@
 .timeline small { display: block; margin-top: 2px; color: #a9ab9d; font-size: 12px; }
 .stop, .endpoint, .pause { padding: 8px 0; }
 .order { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #dfe5b8; color: #171914; font-size: 11px; font-weight: 700; }
+.event { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 9px; border: 1px solid #d2b99166; border-radius: 11px; background: #d2b9911a; color: #e6cfa6; font-size: 12px; text-decoration: none; }
+.event:hover { background: #d2b99133; }
 .endpoint strong { color: #cfd1c3; font-weight: 500; }
 .pause div { padding: 8px 12px; border: 1px dashed #ffffff33; border-radius: 10px; }
 .pause strong { color: #d2b991; font-weight: 500; }

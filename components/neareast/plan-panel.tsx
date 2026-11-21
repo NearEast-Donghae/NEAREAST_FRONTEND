@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Bookmark, Check, Navigation, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Check, Navigation, X } from "lucide-react";
+import { eventAt } from "@/lib/promotions";
 import type { Place } from "@/lib/neareast-api";
 import { planChanges, type PlanDayView, type PlanLegView, type PlanStopView, type PlanView } from "@/lib/api/plan-view";
 import { formatDistance, formatDuration } from "./neary-cards";
@@ -117,22 +118,32 @@ function mapData(view: PlanView, places: Place[]): { points: MapPoint[]; paths: 
   const located = new Map(places.filter((place) => place.latitude != null && place.longitude != null).map((place) => [place.id, place]));
   const points = new Map<string, MapPoint>();
   const paths: MapPath[] = [];
-  const stops = view.days.flatMap((day) => day.stops);
-  for (const stop of stops) {
+  const stopIds = new Set(view.days.flatMap((day) => day.stops.map((stop) => stop.placeId)));
+  for (const stop of view.days.flatMap((day) => day.stops)) {
     const place = located.get(stop.placeId);
     if (place && !points.has(stop.placeId))
       points.set(stop.placeId, { key: stop.placeId, label: String(stop.order), name: stop.name, latitude: place.latitude!, longitude: place.longitude!, kind: "stop" });
   }
+  // 출발·도착 지점은 들르는 장소가 아니므로 번호 대신 표시만 한다. 같은 곳에서 떠나고 돌아오면 한 핀에 함께 적는다.
+  const markEndpoint = (placeId: string, label: "출발" | "도착") => {
+    const place = located.get(placeId);
+    if (!place || stopIds.has(placeId)) return;
+    const marked = points.get(placeId);
+    if (!marked) points.set(placeId, { key: placeId, label, name: place.name, latitude: place.latitude!, longitude: place.longitude!, kind: "endpoint" });
+    else if (!marked.label.includes(label)) marked.label = "출발·도착";
+  };
   view.days.forEach((day, dayIndex) => {
     day.legs.forEach((leg, index) => {
+      // 제자리 구간(출발지가 곧 첫 장소인 경우)은 그릴 길이 없다.
+      if (leg.fromPlaceId === leg.toPlaceId) return;
+      const isLast = index === day.legs.length - 1;
+      if (index === 0) markEndpoint(leg.fromPlaceId, "출발");
+      if (isLast) markEndpoint(leg.toPlaceId, "도착");
       const from = located.get(leg.fromPlaceId),
         to = located.get(leg.toPlaceId);
-      // 출발·도착 지점은 들르는 장소가 아니므로 번호 대신 표시만 한다.
-      for (const [place, label] of [[from, "출발"], [to, "도착"]] as const)
-        if (place && !points.has(place.id) && (label === "출발" ? index === 0 : index === day.legs.length - 1))
-          points.set(place.id, { key: place.id, label, name: place.name, latitude: place.latitude!, longitude: place.longitude!, kind: "endpoint" });
-      if (leg.path) paths.push({ key: `${dayIndex}-${index}`, points: leg.path, isStraight: false });
-      else if (from && to) paths.push({ key: `${dayIndex}-${index}`, points: [[from.latitude!, from.longitude!], [to.latitude!, to.longitude!]], isStraight: true });
+      const isReturn = isLast && !stopIds.has(leg.toPlaceId) && day.stops.length > 0;
+      if (leg.path) paths.push({ key: `${dayIndex}-${index}`, lines: leg.path, isStraight: false, isReturn });
+      else if (from && to) paths.push({ key: `${dayIndex}-${index}`, lines: [[[from.latitude!, from.longitude!], [to.latitude!, to.longitude!]]], isStraight: true, isReturn });
     });
   });
   return { points: [...points.values()], paths };
@@ -144,6 +155,7 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
   const placeName = (placeId: string) => places.find((place) => place.id === placeId)?.name ?? "출발 장소";
   const { points, paths } = mapData(view, places);
   const hasStraightPath = paths.some((path) => path.isStraight);
+  const hasReturnPath = paths.some((path) => path.isReturn && !path.isStraight);
   const changes = kind === "revision" && confirmedView ? planChanges(confirmedView, view, clock) : [];
   const canEdit = !busy && !isRevising;
   const meta = [
@@ -166,7 +178,11 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
       <div className={s.body}>
         {isRevising && <p className={s.revising} role="status">요청하신 대로 일정을 다시 짜고 있어요. 다 되면 여기에 수정안을 보여 드릴게요.</p>}
         <PlanMap points={points} paths={paths} />
-        {hasStraightPath && <p className={s.mapNote}>점선은 길을 확인하지 못해 두 곳을 곧게 이은 선이에요.</p>}
+        {(hasReturnPath || hasStraightPath) && (
+          <p className={s.mapNote}>
+            {[hasReturnPath ? "옅은 점선은 마지막 장소에서 돌아가는 길" : null, hasStraightPath ? "굵은 점선은 길을 확인하지 못해 곧게 이은 선" : null].filter(Boolean).join(", ")}이에요.
+          </p>
+        )}
 
         <dl className={s.stats}>
           <div><dt>들르는 곳</dt><dd>{view.stopCount}곳</dd></div>
@@ -192,12 +208,14 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
                 if (row.type === "break") return <li key={row.key} className={s.pause}><time>{row.time}</time><div><strong>{row.label}</strong><small>일정을 비워 뒀어요</small></div></li>;
                 if (row.type === "endpoint") return <li key={row.key} className={s.endpoint}><time>{row.time}</time><div><strong>{row.name}</strong><small>{row.label}</small></div></li>;
                 const { stop } = row;
+                const event = eventAt(stop.placeId, stop.arrivalAt);
                 return (
                   <li key={row.key} className={s.stop}>
                     <time>{clock(stop.arrivalAt)}</time>
                     <div>
                       <strong><span className={s.order} aria-hidden="true">{stop.order}</span>{stop.name}</strong>
                       <small>{stayMinutes(stop)}분 머물기 · {clock(stop.departureAt)}에 출발</small>
+                      {event && <a className={s.event} href={event.href} target="_blank" rel="noopener noreferrer">이날 여기서 {event.title} <ArrowUpRight size={12} aria-hidden="true" /></a>}
                       <span className={s.stopActions}>
                         <button type="button" disabled={!canEdit} onClick={() => onAsk(`${stop.name}에서 ${LONGER_STAY_MINUTES}분 더 머물게 해줘`)}>{LONGER_STAY_MINUTES}분 더</button>
                         <button type="button" disabled={!canEdit} onClick={() => onAsk(`${stop.name} 빼줘`)}>빼기</button>
@@ -253,7 +271,7 @@ export function PlanPanel({ kind, view, confirmedView, places, accepted, onAccep
             </label>
             <div className={s.actions}>
               <button type="button" className={s.primary} disabled={!accepted || busy} onClick={onConfirm}>
-                {busy ? "저장 중…" : kind === "revision" ? "이 수정안으로 바꾸기" : "이 일정으로 확정"}
+                {busy && !isRevising ? "저장 중…" : kind === "revision" ? "이 수정안으로 바꾸기" : "이 일정으로 확정"}
               </button>
               {kind === "revision" && <button type="button" className={s.secondary} disabled={busy} onClick={onKeepConfirmed}>원래 일정 유지</button>}
             </div>

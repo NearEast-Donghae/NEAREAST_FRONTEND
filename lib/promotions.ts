@@ -10,6 +10,12 @@ export type Promotion = {
   /** 노출 기간(한국 날짜, 양 끝 포함). 행사가 끝나면 피드에서 저절로 빠진다. */
   showFrom: string;
   showUntil: string;
+  /** 행사가 열리는 날(한국 날짜, 양 끝 포함). 이 날의 일정에만 행사를 표시한다. */
+  eventFrom: string;
+  eventUntil: string;
+  /** 행사장을 대표하는 장소. 행사를 일정에 담으면 이 장소가 들를 곳이 된다. */
+  venuePlaceId: string;
+  venueName: string;
 };
 
 export const PROMOTIONS: Promotion[] = [
@@ -22,6 +28,11 @@ export const PROMOTIONS: Promotion[] = [
     href: "https://dhfesta.or.kr/dmdf/",
     showFrom: "2026-11-01",
     showUntil: "2026-11-22",
+    eventFrom: "2026-11-21",
+    eventUntil: "2026-11-22",
+    // 포스터의 "묵호권역 일원, with 묵호항 수산물축제"에 따라 묵호항을 행사장으로 잡는다
+    venuePlaceId: "poi_tourapi_129588",
+    venueName: "묵호항",
   },
 ];
 
@@ -35,6 +46,13 @@ const MIN_PHOTOS_FOR_PROMOTION = 12;
 export function activePromotions(now: Date, promotions: Promotion[] = PROMOTIONS): Promotion[] {
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   return promotions.filter((promotion) => promotion.showFrom <= today && today <= promotion.showUntil);
+}
+
+/** 그 시각에 그 장소에서 열리는 행사. 일정표가 들르는 곳 옆에 행사를 알려 줄 때 쓴다. */
+export function eventAt(placeId: string, time: string, promotions: Promotion[] = PROMOTIONS): Promotion | undefined {
+  if (Number.isNaN(Date.parse(time))) return undefined;
+  const day = new Date(time).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  return promotions.find((promotion) => promotion.venuePlaceId === placeId && promotion.eventFrom <= day && day <= promotion.eventUntil);
 }
 
 export type FeedItem<PhotoType> =

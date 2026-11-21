@@ -31,7 +31,29 @@
   box-shadow: 0 6px 18px #00000059;
 }
 .visit svg { width: 15px; height: 15px; }
+/* 행사장을 여행에 담는 버튼. 포스터 위에서도 늘 보이게 둔다(사진 카드는 올려야 보이지만 행사는 한 장뿐이라 놓치기 쉽다) */
+.tripButton {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #f0eee75c;
+  border-radius: 12px;
+  background: #171a15e8;
+  color: #f4f3ec;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px #00000059;
+}
+.tripButton svg { width: 14px; height: 14px; }
+.tripButton.isInTrip { border-color: var(--near-accent); background: var(--near-accent); color: #171914; }
 @media (max-width: 700px) {
+  .tripButton { right: 8px; bottom: 8px; height: 30px; padding: 0 10px; font-size: 11px; }
   .badge { top: 8px; left: 8px; font-size: 10px; }
   .visit { bottom: 8px; left: 8px; padding: 7px 10px; font-size: 11px; }
 }
