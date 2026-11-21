@@ -99,6 +99,16 @@ function failureText(error: unknown): string {
   return error instanceof Error ? error.message : "요청을 처리하지 못했어요.";
 }
 
+/** 일정을 짤 수 없을 때, 왜 안 되는지와 어떻게 말하면 되는지를 알려 준다. */
+function infeasibleText(proposal: Proposal): string {
+  const reasons = new Set((proposal.days ?? []).flatMap((day) => day.reasons ?? []));
+  if (reasons.has("walking_limit_exceeded"))
+    return "걸어서 가기에는 먼 곳이 있어요. \"대중교통으로 다시 짜줘\"처럼 이동 방법을 바꾸거나, 먼 곳은 빼 달라고 말해 주세요.";
+  if (reasons.has("trip_end_exceeded") || reasons.has("return_after_trip_end"))
+    return "꼭 가려는 곳만으로도 시간이 모자라요. 시간을 늘리거나 \"갈 수 있는 만큼만 넣어서 짜줘\"라고 말해 주세요.";
+  return "이 조건으로는 일정을 맞추기 어려워요. 시간 범위를 늘리거나 이동 방법을 바꿔 주세요.";
+}
+
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -438,7 +448,7 @@ export function NearieChat({
         } else if (!job.result.feasible) {
           removeStored("session", jobKey);
           setProposalStates({});
-          report("이 조건으로 이동 시간과 촬영 시간대를 맞추기 어려워요. 시간 범위를 늘리거나 필수 장소를 줄여 주세요.", hasWaited);
+          report(infeasibleText(job.result), hasWaited);
         } else if (!hasWaited && isStale) {
           // 오래전에 만든 제안은 서버가 확정해 주지 않는다. 확인 버튼을 되살리지 않는다.
           removeStored("session", jobKey);
