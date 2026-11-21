@@ -34,7 +34,7 @@ import {
 const MAX_TRIP_PHOTOS = 30;
 const NO_PHOTO_IDS: string[] = [];
 // 닮은 사진 가운데 갈 수 있는 장소의 것을 고르려고 넉넉히 받아 본다
-const STAND_IN_CANDIDATES = 12;
+const STAND_IN_CANDIDATES = 30;
 
 export function NeareastApp() {
   const [landing, setLanding] = useState(true),
@@ -60,7 +60,6 @@ export function NeareastApp() {
   // 위치를 알 수 없는 사진은 일정에 넣을 수 없다. 그 사진을 담으면 닮은 장면이 있는 다른 장소의 사진이
   // 대신 담긴다: { 고른 사진: 대신 담긴 사진 }. 화면에는 고른 사진을 보여 준다.
   const [standIns, setStandIns] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
   const [tripOrigin, setTripOrigin] = useState<TripOrigin>("untouched");
   // 새로 담다가 전부 빼면 담기 전 상태로 돌아간다. 그때의 출처를 기억해 둔다.
   const originBeforeNew = useRef<TripOrigin>("untouched");
@@ -233,14 +232,15 @@ export function NeareastApp() {
       const similar = await fetchSimilarPhotos(photo.id, catalogPlaces, STAND_IN_CANDIDATES);
       const standIn = similar.find((candidate) => candidate.placeId && candidate.routeCoordinatesAvailable !== false && !trip.photoIds.includes(candidate.id));
       if (!standIn) {
-        setError("이 장면과 닮은, 갈 수 있는 장소를 아직 찾지 못했어요. 사진은 보관함에 저장할 수 있어요.");
+        // 담을 수 없다고 막아서지 않는다. 사진을 열어 닮은 장면을 보여 주고 그 안에서 고르게 한다.
+        setDetail(photo);
         return;
       }
+      // 따로 알리지 않고 담는다. 일정에는 이 장면과 분위기가 닮은 곳이 들어간다.
       setStandIns((current) => ({ ...current, [photo.id]: standIn.id }));
       changeTrip([...trip.photoIds, standIn.id]);
-      setNotice(`이 사진은 위치를 알 수 없어요. 닮은 장면을 볼 수 있는 곳(${standIn.location})을 대신 일정에 넣었어요.`);
     } catch {
-      setError("닮은 장면을 찾지 못했어요. 잠시 후 다시 담아 주세요.");
+      setDetail(photo);
     } finally {
       pending.current.delete(`stand-in:${photo.id}`);
     }
@@ -248,7 +248,6 @@ export function NeareastApp() {
   const add = (photo: Photo) =>
     guard(() => {
       setError("");
-      setNotice("");
       const standInId = standIns[photo.id];
       if (standInId && trip.photoIds.includes(standInId)) {
         // 대신 담긴 장소를 뺀다.
@@ -355,9 +354,6 @@ export function NeareastApp() {
                 다시 확인
               </button>
             </div>
-          )}
-          {notice && !error && (
-            <p role="status" className="page-shell integration-alert">{notice}</p>
           )}
           <div key={section} className="section-transition">
           {section === "explore" && (
