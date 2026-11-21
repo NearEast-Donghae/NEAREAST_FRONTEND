@@ -4,6 +4,13 @@ import { api, mapPhoto, type ApiPhoto, type Place } from "./neareast-api";
 
 type SimilarPhotosResponse = { items: { photo: ApiPhoto }[] };
 
+/** 한 사진과 장면이 닮은 공개 사진을 닮은 순서로 가져온다. */
+export async function fetchSimilarPhotos(photoId: string, places: Place[], limit: number): Promise<Photo[]> {
+  const query = new URLSearchParams({ photoId, limit: String(limit) });
+  const response = await api<SimilarPhotosResponse>(`/similar-photos?${query}`);
+  return response.items.map((item) => mapPhoto(item.photo, places));
+}
+
 /** 기준 사진들과 장면(피사체·구도·분위기)이 닮은 공개 사진. 장소가 달라도 추천된다. */
 export function useSimilarPhotos(seedPhotoIds: string[], places: Place[], limit: number): Photo[] {
   const [similarPhotos, setSimilarPhotos] = useState<Photo[]>([]);

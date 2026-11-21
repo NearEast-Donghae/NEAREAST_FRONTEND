@@ -16,7 +16,7 @@ import { CreditsDialog } from "./credits-dialog";
 import type { PersonalPhoto } from "./personal-photos";
 import type { Photo, SectionId, PhotoCategory } from "@/lib/neareast-data";
 import { newTrip, type TripOrigin, type TripPlan } from "@/lib/neareast-trip";
-import { useSimilarPhotos } from "@/lib/similar-photos";
+import { fetchSimilarPhotos, useSimilarPhotos } from "@/lib/similar-photos";
 import {
   api,
   allItems,
@@ -33,6 +33,8 @@ import {
 // 백엔드 계획 요청이 받는 selectedPhotoIds 최대 개수와 같다
 const MAX_TRIP_PHOTOS = 30;
 const NO_PHOTO_IDS: string[] = [];
+// 닮은 사진 가운데 갈 수 있는 장소의 것을 고르려고 넉넉히 받아 본다
+const STAND_IN_CANDIDATES = 30;
 
 export function NeareastApp() {
   const [landing, setLanding] = useState(true),
@@ -55,6 +57,9 @@ export function NeareastApp() {
     [plans, setPlans] = useState<TripPlan[]>([]);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  // 위치를 알 수 없는 사진은 일정에 넣을 수 없다. 그 사진을 담으면 닮은 장면이 있는 다른 장소의 사진이
+  // 대신 담긴다: { 고른 사진: 대신 담긴 사진 }. 화면에는 고른 사진을 보여 준다.
+  const [standIns, setStandIns] = useState<Record<string, string>>({});
   const [tripOrigin, setTripOrigin] = useState<TripOrigin>("untouched");
   // 새로 담다가 전부 빼면 담기 전 상태로 돌아간다. 그때의 출처를 기억해 둔다.
   const originBeforeNew = useRef<TripOrigin>("untouched");
@@ -205,34 +210,58 @@ export function NeareastApp() {
     photo.apiSaveCount == null
       ? undefined
       : Math.max(0, photo.apiSaveCount + Number(saved.includes(photo.id)) - Number(savedAtLoad.includes(photo.id)));
+  /** 담은 목록을 바꾸고, 그 묶음을 Neary가 어느 대화로 맞을지 정한다. */
+  function changeTrip(photoIds: string[]) {
+    // 빈 상태에서 담기 시작했거나, 이어 갈 대화가 없는 일정을 보다가 담았다면 새 여행이다.
+    const startsNewTrip = trip.photoIds.length === 0 || (!!trip.id && !trip.serverPlan?.conversationId);
+    noteTripChange(trip.photoIds.length, photoIds.length, startsNewTrip);
+    setTrip({ ...newTrip(), photoIds });
+  }
+  const isFull = () => {
+    if (trip.photoIds.length < MAX_TRIP_PHOTOS) return false;
+    setError(`사진은 ${MAX_TRIP_PHOTOS}장까지 담을 수 있어요.`);
+    return true;
+  };
+  /**
+   * 위치를 알 수 없는 사진을 담는다. 그곳으로 안내할 수는 없으므로, 닮은 장면이 있고 갈 수 있는 장소를 대신 일정에 넣는다.
+   */
+  async function addStandIn(photo: Photo) {
+    if (isFull() || pending.current.has(`stand-in:${photo.id}`)) return;
+    pending.current.add(`stand-in:${photo.id}`);
+    try {
+      const similar = await fetchSimilarPhotos(photo.id, catalogPlaces, STAND_IN_CANDIDATES);
+      const standIn = similar.find((candidate) => candidate.placeId && candidate.routeCoordinatesAvailable !== false && !trip.photoIds.includes(candidate.id));
+      if (!standIn) {
+        // 담을 수 없다고 막아서지 않는다. 사진을 열어 닮은 장면을 보여 주고 그 안에서 고르게 한다.
+        setDetail(photo);
+        return;
+      }
+      // 따로 알리지 않고 담는다. 일정에는 이 장면과 분위기가 닮은 곳이 들어간다.
+      setStandIns((current) => ({ ...current, [photo.id]: standIn.id }));
+      changeTrip([...trip.photoIds, standIn.id]);
+    } catch {
+      setDetail(photo);
+    } finally {
+      pending.current.delete(`stand-in:${photo.id}`);
+    }
+  }
   const add = (photo: Photo) =>
     guard(() => {
       setError("");
-      if (!photo.placeId) {
-        setDetail(photo);
-        setError(
-          "장소가 확인되지 않은 사진이에요. 장소 정보가 있는 사진을 선택해 주세요.",
-        );
+      const standInId = standIns[photo.id];
+      if (standInId && trip.photoIds.includes(standInId)) {
+        // 대신 담긴 장소를 뺀다.
+        changeTrip(trip.photoIds.filter((id) => id !== standInId));
         return;
       }
-      if (photo.routeCoordinatesAvailable === false) {
-        setDetail(photo);
-        setError("장소 이름은 확인됐지만 이동 기준 좌표가 아직 없어요. 사진은 보관함에 저장할 수 있어요.");
+      if (!photo.placeId || photo.routeCoordinatesAvailable === false) {
+        void addStandIn(photo);
         return;
       }
       // 담아도 화면은 그대로 둔다. 다 고른 뒤 오른쪽 아래 버튼으로 Neary에게 넘어간다.
-      if (!trip.photoIds.includes(photo.id) && trip.photoIds.length >= MAX_TRIP_PHOTOS) {
-        setError(`사진은 ${MAX_TRIP_PHOTOS}장까지 담을 수 있어요.`);
-        return;
-      }
       // 같은 장소의 사진도 장면이 다르면 따로 담는다. 무엇을 찍고 싶은지가 추천의 기준이다.
-      const photoIds = trip.photoIds.includes(photo.id)
-        ? trip.photoIds.filter((id) => id !== photo.id)
-        : [...trip.photoIds, photo.id];
-      // 빈 상태에서 담기 시작했거나, 이어 갈 대화가 없는 일정을 보다가 담았다면 새 여행이다.
-      const startsNewTrip = trip.photoIds.length === 0 || (!!trip.id && !trip.serverPlan?.conversationId);
-      noteTripChange(trip.photoIds.length, photoIds.length, startsNewTrip);
-      setTrip({ ...newTrip(), photoIds });
+      if (trip.photoIds.includes(photo.id)) changeTrip(trip.photoIds.filter((id) => id !== photo.id));
+      else if (!isFull()) changeTrip([...trip.photoIds, photo.id]);
     });
   async function upload(file: File, scene?: Omit<Photo, "image">) {
     const body = new FormData();
@@ -279,7 +308,10 @@ export function NeareastApp() {
     setSection("explore");
     void refresh().catch((error) => setError(error.message));
   }
-  const selected = trip.photoIds;
+  // 대신 담긴 사진의 자리에는 사용자가 고른 사진을 보여 준다.
+  const chosenFor = new Map(Object.entries(standIns).filter(([, standInId]) => trip.photoIds.includes(standInId)).map(([chosenId, standInId]) => [standInId, chosenId]));
+  const selected = [...trip.photoIds, ...chosenFor.values()];
+  const trayPhotos = trip.photoIds.flatMap((photoId) => allPhotos.find((photo) => photo.id === (chosenFor.get(photoId) ?? photoId)) ?? []);
   const similarToDetail = useSimilarPhotos(detail ? [detail.id] : NO_PHOTO_IDS, catalogPlaces, 6);
   return (
     <>
@@ -440,7 +472,7 @@ export function NeareastApp() {
           </div>
           {(section === "explore" || section === "map") && (
             <TripTray
-              photos={allPhotos.filter((photo) => trip.photoIds.includes(photo.id))}
+              photos={trayPhotos}
               onPlan={() => nav("planner")}
               onClear={() => {
                 noteTripChange(trip.photoIds.length, 0, false);
