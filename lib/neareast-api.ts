@@ -87,8 +87,8 @@ export type PlanLeg = {
   distanceMeters?: number;
   departureAt?: string;
   arrivalAt?: string;
-  /** 경로 API가 준 길. 좌표는 [경도, 위도] 순서다. */
-  geometry?: { type: string; coordinates: number[][] } | null;
+  /** 경로 API가 준 길. 선 하나이거나 이어진 선 여러 개이고, 좌표는 [경도, 위도] 순서다. */
+  geometry?: { type: string; coordinates: number[][] | number[][][] } | null;
 };
 export type Job = {
   id: string;
