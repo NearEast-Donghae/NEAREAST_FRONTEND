@@ -76,7 +76,7 @@ export function PhotoDetailDialog({ photo, saved, saveCount, savedIds, selected,
               <button className="button-quiet" onClick={() => onSave(photo)} aria-pressed={saved}><Bookmark aria-hidden="true" />{saved ? "보관함에 저장됨" : "사진 저장"}{saveCount != null && saveCount > 0 && <span aria-label={`${saveCount}명이 저장`}> · {saveCount}</span>}</button>
               <button className="button-primary" onClick={() => onAdd(photo)}><Plus aria-hidden="true" />{selected ? "여행 계획에서 빼기" : "여행 계획에 넣기"}<ArrowDownRight aria-hidden="true" /></button>
             </div>
-            {!photo.placeId && <p role="note">이 사진은 장소를 확인 중이라 아직 일정에 넣을 수 없어요. 사진 보관함에는 저장할 수 있어요.</p>}
+            {!photo.placeId && <p role="note">이 사진은 위치를 알 수 없어요. 여행 계획에 넣으면 닮은 장면을 볼 수 있는 다른 곳을 대신 넣어 드려요.</p>}
             {actionError && <p role="alert">{actionError}</p>}
             <SimilarPhotos title="이런 장면은 어떠세요?" photos={similarPhotos} savedIds={savedIds} onOpen={onOpenPhoto} onToggleSave={onSave} />
             <button className="all-credits-link" onClick={onCredits}>전체 사진 출처와 이용조건 보기 <ArrowUpRight aria-hidden="true" /></button>
